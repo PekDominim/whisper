@@ -117,7 +117,8 @@ void SpeechCheck(MemoryStream stream)
     int chunksize = 400;
     int overlap =160;
 
-
+    // chunk eleme: /32768 aztán sqr
+    //chunk: elemek átlaga majd gyökvonás
 
 
 }
