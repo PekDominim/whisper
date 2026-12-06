@@ -11,7 +11,7 @@ var recorder = new WasapiRecorderBuilder()
 var channel = Channel.CreateBounded<byte[]>(
     new BoundedChannelOptions(4)
     {
-        FullMode = BoundedChannelFullMode.DropWrite,
+        FullMode = BoundedChannelFullMode.DropNewest,
         SingleWriter = true,
         SingleReader = true
     });
@@ -41,11 +41,9 @@ recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
 
     if (ms.Length > 96000 + 44)
     {
+        SpeechCheck(ms);
         Console.WriteLine(ms.Length);
-        int pcmDataLength = (int)(ms.Length - 44);
-        ms.Position = 0;
-        WriteWavHeader(ms, pcmDataLength, sampleRate: 16000, channels: 1, bitsPerSample: 16);
-        ms.Position = 0;
+        WriteWavHeader(ms, sampleRate: 16000, channels: 1, bitsPerSample: 16);
         byte[] wavData = ms.ToArray();
         channel.Writer.TryWrite(wavData);
         ms.SetLength(0);
@@ -76,13 +74,15 @@ async Task trasnciptAudio()
 }
 
 await transcriptionTask;
-void WriteWavHeader(Stream stream, int dataLength, int sampleRate, short channels, short bitsPerSample)
+void WriteWavHeader(MemoryStream stream, int sampleRate, short channels, short bitsPerSample)
 {
     short blockAlign = (short)(channels * (bitsPerSample / 8));
+    int dataLength = (int)(stream.Length - 44);
     int byteRate = sampleRate * blockAlign;
     int subChunk2Size = dataLength;
     int chunkSize = 36 + subChunk2Size;
 
+    stream.Position = 0;
     using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
     writer.Write(Encoding.ASCII.GetBytes("RIFF"));
     writer.Write(chunkSize);
@@ -100,8 +100,27 @@ void WriteWavHeader(Stream stream, int dataLength, int sampleRate, short channel
     writer.Write(Encoding.ASCII.GetBytes("data"));
     writer.Write(subChunk2Size);
     writer.Flush();
-}
+    stream.Position = 0;
 
+}
+void SpeechCheck(MemoryStream stream)
+{
+    int offset = 44;
+    byte[] bytes = stream.ToArray();
+    short[] Shortaray = new short[(bytes.Length-44) / 2];
+    for (int i = 0; i < Shortaray.Length; i += 1)
+    {
+        Shortaray[i] = BitConverter.ToInt16(bytes, i * 2 + offset);
+
+    }
+
+    int chunksize = 400;
+    int overlap =160;
+
+
+
+
+}
 
 
 
