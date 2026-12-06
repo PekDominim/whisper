@@ -1,10 +1,10 @@
 ﻿using NAudio.Wave;
-using System.Diagnostics;
+using System.Net;
 using System.Text;
 using System.Threading.Channels;
 using Whisper.net;
 
-int number = 0;
+
 var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
     .Build();
@@ -15,6 +15,16 @@ var channel = Channel.CreateBounded<byte[]>(
         SingleWriter = true,
         SingleReader = true
     });
+
+if (!File.Exists("ggml-base.bin"))
+{
+
+    using (var client = new WebClient())
+    {
+        client.DownloadFile("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin", "ggml-base.bin");
+    }
+}
+
 using var whisperFactory = WhisperFactory.FromPath("ggml-base.bin");
 
 using var processor = whisperFactory.CreateBuilder()
@@ -80,7 +90,7 @@ void WriteWavHeader(Stream stream, int dataLength, int sampleRate, short channel
 
     writer.Write(Encoding.ASCII.GetBytes("fmt "));
     writer.Write(16);
-    writer.Write((short)1); 
+    writer.Write((short)1);
     writer.Write(channels);
     writer.Write(sampleRate);
     writer.Write(byteRate);
@@ -91,3 +101,12 @@ void WriteWavHeader(Stream stream, int dataLength, int sampleRate, short channel
     writer.Write(subChunk2Size);
     writer.Flush();
 }
+
+
+
+
+
+
+
+
+
