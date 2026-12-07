@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Whisper.net;
 
 
+
 var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
     .Build();
@@ -41,7 +42,7 @@ recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
 
     if (ms.Length > 96000 + 44)
     {
-        SpeechCheck(ms);
+        // SpeechCheck(ms);
         Console.WriteLine(ms.Length);
         WriteWavHeader(ms, sampleRate: 16000, channels: 1, bitsPerSample: 16);
         byte[] wavData = ms.ToArray();
@@ -107,7 +108,7 @@ void SpeechCheck(MemoryStream stream)
 {
     int offset = 44;
     byte[] bytes = stream.ToArray();
-    short[] Shortaray = new short[(bytes.Length-44) / 2];
+    short[] Shortaray = new short[(bytes.Length - 44) / 2];
     for (int i = 0; i < Shortaray.Length; i += 1)
     {
         Shortaray[i] = BitConverter.ToInt16(bytes, i * 2 + offset);
@@ -115,12 +116,20 @@ void SpeechCheck(MemoryStream stream)
     }
 
     int chunksize = 400;
-    int overlap =160;
+    int overlap = 240;
+    int shiftimes = (Shortaray.Length) % 160;
+    int jstart = 0;
 
-    // chunk eleme: /32768 aztán sqr
+    //chunk eleme: /32768 aztán sqr
     //chunk: elemek átlaga majd gyökvonás
 
+    double[] chunk = new double[chunksize];
 
+    for (int j = jstart; )
+        for (int i = 0; i < chunksize; i += 1)
+        {
+            chunk[i] = Math.Pow((Shortaray[i] / 32768), 2);
+        }
 }
 
 
