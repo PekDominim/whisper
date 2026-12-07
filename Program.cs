@@ -1,35 +1,59 @@
 ﻿using NAudio.Wave;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using System.Threading.Channels;
 using Whisper.net;
 
-
-
+const string ModelFileName = "ggml-small.bin";
+using var audioFile = new AudioFileReader("assets/dlmusic.mp3");
+using var outputDevice = new WaveOut();
+const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{ModelFileName}";
+Console.OutputEncoding = Encoding.UTF8;
 var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
     .Build();
 var channel = Channel.CreateBounded<byte[]>(
-    new BoundedChannelOptions(4)
+    new BoundedChannelOptions(1)
     {
         FullMode = BoundedChannelFullMode.DropOldest,
         SingleWriter = true,
         SingleReader = true
     });
 
-if (!File.Exists("ggml-small.bin"))
+if (!File.Exists(ModelFileName))
 {
-
+    Console.WriteLine("A program működéséhez szükséges elemek egy része nem található.");
+    Console.WriteLine("Szeretnéd letölteni? (nincs tényleges választásod, a program enélkül nem működik)");
+    Console.WriteLine("A letöltéshez nyomj entert, a kilépéshez bármi mást");
+    var choive = Console.ReadKey().Key;
+    if (choive != ConsoleKey.Enter)
+    {
+        Console.Clear();
+        using (StreamReader sr = new StreamReader("assets/finger.txt", Encoding.UTF8))
+        {
+            Console.WriteLine(sr.ReadToEnd());
+        }
+        Environment.Exit(0);
+    }
+    Console.WriteLine("Letöltés folyamatban, ez néhány percet vehet igénybe. (de elvileg nem fog)");
+    audioFile.Volume = 0.4f;
+    outputDevice.Init(audioFile);
+    outputDevice.Play();
     using (var client = new WebClient())
     {
-        client.DownloadFile("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin", "ggml-small.bin");
+        client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
     }
+    Console.WriteLine("Letöltés kész");
+    outputDevice.Stop();
+    Task.Delay(1500).Wait();
 }
 
-using var whisperFactory = WhisperFactory.FromPath("ggml-small.bin");
+using var whisperFactory = WhisperFactory.FromPath(ModelFileName);
 
 using var processor = whisperFactory.CreateBuilder()
     .WithLanguage("hu")
+    .WithThreads(Environment.ProcessorCount/2)
     .WithPrompt("fehér, fekete, piros, zöld, sárga, kék, barna, lila, rózsaszín, narancssárga, szürke")
     .Build();
 MemoryStream ms = new MemoryStream();
@@ -40,7 +64,7 @@ recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
     byte[] aray = buffer.ToArray();
     ms.Write(aray, 0, aray.Length);
 
-    if (ms.Length > 96000 + 44)
+    if (ms.Length > 48000 + 44)
     {
         if (SpeechCheck(ms))
         {
@@ -57,14 +81,14 @@ recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
 var transcriptionTask = trasnciptAudio();
 
 recorder.StartRecording();
-Console.WriteLine("ELindúlt");
 
 
 
 
 
 
-Console.WriteLine("lol");
+
+
 async Task trasnciptAudio()
 {
     await foreach (byte[] output in channel.Reader.ReadAllAsync())
@@ -150,7 +174,7 @@ bool SpeechCheck(MemoryStream stream)
         }
 
     }
-    if ((double)pspeach / chunkamout > 0.02)
+    if ((double)pspeach / chunkamout > 0.06)
     {
         return true;
     }
