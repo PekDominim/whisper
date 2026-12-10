@@ -155,7 +155,7 @@ void modeldowloader()
         Task.Delay(1500).Wait();
     }
 }
-async void voicerec()
+async Task voicerec()
 {var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
     .Build();
