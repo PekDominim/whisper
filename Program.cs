@@ -14,10 +14,9 @@ const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/r
 Console.OutputEncoding = Encoding.UTF8;
 
 modeldowloader();
-if (mainscreen() == 1)
+if (mainscreen() == 0)   //innen folytasd
 {
-    Console.Clear();
-    Environment.Exit(0);
+    
 }
 
 
