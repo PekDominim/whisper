@@ -1,6 +1,5 @@
 ﻿using NAudio.Wave;
 using System.Net;
-using System.Reflection;
 using System.Text;
 using System.Threading.Channels;
 using Whisper.net;
@@ -9,12 +8,17 @@ using Spectre.Console.Rendering;
 
 const string ModelFileName = "ggml-small.bin";
 using var audioFile = new AudioFileReader("assets/dlmusic.mp3");
+using var menuMusic = new AudioFileReader("assets/menu.mp3");
 using var outputDevice = new WaveOut();
 const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{ModelFileName}";
 Console.OutputEncoding = Encoding.UTF8;
 
 modeldowloader();
-mainscreen();
+if (mainscreen() == 1)
+{
+    Console.Clear();
+    Environment.Exit(0);
+}
 
 
 
@@ -22,12 +26,17 @@ mainscreen();
 
 
 
-void mainscreen()
+
+
+int mainscreen()
 {
     string keypress = "";
     int indexNumber = 0;
     string[] options = new string[] { "start", "out" };
     string color = "blue";
+    audioFile.Volume = 0.4f;
+    outputDevice.Init(menuMusic);
+    outputDevice.Play();
     var shadow = FigletFont.Load("Ansii-shadow.flf");
     var headline = new FigletText(shadow, "MASTERMIND")
     {
@@ -40,11 +49,11 @@ void mainscreen()
         {
             if (indexNumber == i)
             {
-                rows.Add($"[yellow]>{options[i]}<[/]");
+                rows.Add($"[yellow]> {options[i]} <[/]");
             }
             else
             {
-                rows.Add($" {options[i]} ");
+                rows.Add($"  {options[i]}  ");
             }
         }
         return Align.Center(new Markup(string.Join("\n", rows)), VerticalAlignment.Top);
@@ -97,6 +106,10 @@ void mainscreen()
                             indexNumber = 0;
                         }
                     }
+                    if (keypress == "Enter")
+                    {
+                        break;
+                    }
                 }
                 layout["Menu"].Update(Menu());
                 ctx.Refresh();
@@ -107,7 +120,9 @@ void mainscreen()
 
             Console.ReadKey(intercept: true);
         });
-    
+    outputDevice.Stop();
+    Console.Clear();
+    return indexNumber;
 }
 void modeldowloader()
 {
