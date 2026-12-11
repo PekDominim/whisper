@@ -13,11 +13,40 @@ using var menuMusic = new AudioFileReader("assets/menu.mp3");
 using var outputDevice = new WaveOut();
 const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{ModelFileName}";
 Console.OutputEncoding = Encoding.UTF8;
+bool intro = true;
+
+
+
 
 modeldowloader();
-if (mainscreen() == 0)   //innen folytasd
+while (true)
 {
-    
+    switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "OUT" }))
+    {
+        case 0: // START
+            switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }))
+            {
+                case 0:
+                    // MASTERMIND 
+                    break;
+                case 1:
+                    // SZÍNÖZÖN 
+                    break;
+                case 2:
+                    // FŐMENÜ
+                    break;
+            }
+            break;
+
+        case 1: // OPTIONS
+            // Beállítások kezelése
+            break;
+
+        case 2: // OUT
+            Console.Clear();
+            Environment.Exit(0);
+            break;
+    }
 }
 
 
@@ -28,32 +57,51 @@ if (mainscreen() == 0)   //innen folytasd
 
 
 
-int mainscreen()
+int showmenu(string title, string[] options)
 {
     string keypress = "";
     int indexNumber = 0;
-    string[] options = new string[] { "start", "out" };
     string color = "blue";
     audioFile.Volume = 0.4f;
     outputDevice.Init(menuMusic);
     outputDevice.Play();
     var shadow = FigletFont.Load("Ansii-shadow.flf");
-    var headline = new FigletText(shadow, "MASTERMIND")
+    var compact = FigletFont.Load("assets/AnsiCompact-trimmed.flf");
+    string[] colorlist = new string[] { 
+        "[Cyan on Red]",
+        "[Magenta on Green]",
+        "[Yellow on Blue]",
+        "[Blue3 on Orange1]",
+        "[BlueViolet on Yellow]",
+        "[Green1 on Purple]",
+        "[Green3 on Magenta]",
+        "[Red3 on Cyan]",
+        "[Maroon on Teal]",
+        "[Navy on Olive]",
+        "[Teal on Maroon]",
+        "[DarkOrange on Navy]",
+        "[DarkBlue on Gold1]",
+        "[Gray23 on Silver]",
+        "[Gray15 on White]" };
+    int currentcolor = 0;
+    var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
     };
 
-    IRenderable Menu (){
+    IRenderable Menu()
+    {
         var rows = new List<string>();
         for (int i = 0; i < options.Length; i++)
         {
             if (indexNumber == i)
             {
-                rows.Add($"[yellow]> {options[i]} <[/]");
+                rows.Add($"{colorlist[currentcolor]} > {options[i]} < [/]");
+                
             }
             else
             {
-                rows.Add($"  {options[i]}  ");
+                rows.Add($"   {options[i]}   ");
             }
         }
         return Align.Center(new Markup(string.Join("\n", rows)), VerticalAlignment.Top);
@@ -61,7 +109,7 @@ int mainscreen()
 
     var layout = new Layout("Root")
     .SplitRows(
-        new Layout("Header"),
+        new Layout("Header").Size(8),
         new Layout("Menu"));
 
 
@@ -71,7 +119,7 @@ int mainscreen()
 
 
 
-    layout["Menu"].Update(Menu()
+    layout["Menu"].Update(new Markup(string.Empty)
          );
 
 
@@ -79,6 +127,19 @@ int mainscreen()
         .Start(ctx =>
         {
             double phase = 0;
+
+            if (intro)
+            {
+                for (byte i = 0; i < 255; i++)
+                {
+                    headline.Color = new Color(i, i, i);
+                    Thread.Sleep(1);
+                    ctx.Refresh();
+
+                }
+                intro = false;
+            }
+            
 
             while (true)
             {
@@ -89,19 +150,24 @@ int mainscreen()
                 headline.Color = new Color(r, g, b);
                 if (Console.KeyAvailable)
                 {
+                    currentcolor++;
+                    if (currentcolor > colorlist.Length - 1)
+                    {
+                        currentcolor = 0;
+                    }
                     keypress = Convert.ToString(Console.ReadKey(true).Key);
                     if (keypress== "UpArrow")
                     {
                         indexNumber -= 1;
                         if (indexNumber < 0)
                         {
-                            indexNumber = 1;
+                            indexNumber = options.Length - 1;
                         }
                     }
                     if (keypress == "DownArrow")
                     {
                         indexNumber +=1;
-                        if (indexNumber > 1)
+                        if (indexNumber > options.Length - 1)
                         {
                             indexNumber = 0;
                         }
@@ -118,7 +184,7 @@ int mainscreen()
                 Thread.Sleep(40);
             }
 
-            Console.ReadKey(intercept: true);
+            
         });
     outputDevice.Stop();
     Console.Clear();
@@ -126,7 +192,19 @@ int mainscreen()
 }
 void modeldowloader()
 {
-    if (!File.Exists(ModelFileName))
+    string[] neededfiles = new string[]
+    {
+        ModelFileName, "Ansii-shadow.flf","Ansii-compact.flf"
+    };
+    bool thereismissingfiles = false;
+    foreach (string element in neededfiles)
+    {
+        if (!File.Exists(element))
+        {
+            thereismissingfiles = true;
+        }
+    }
+    if (thereismissingfiles)
     {
         Console.WriteLine("A program működéséhez szükséges elemek egy része nem található.");
         Console.WriteLine("Szeretnéd letölteni? (nincs tényleges választásod, a program enélkül nem működik)");
@@ -147,8 +225,9 @@ void modeldowloader()
         outputDevice.Play();
         using (var client = new WebClient())
         {
-            client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
+            /*client.DownloadFile(ModelDownloadUrl, ModelFileName);*/  //dont forget to replace it with httpclient and add status bar
             client.DownloadFile("https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf", "Ansii-shadow.flf");  
+            client.DownloadFile("https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf", "Ansii-compact.flf");  
 
         }
         Console.WriteLine("Letöltés kész");
@@ -175,7 +254,7 @@ using var whisperFactory = WhisperFactory.FromPath(ModelFileName);
 using var processor = whisperFactory.CreateBuilder()
     .WithLanguage("hu")
     .WithThreads(Environment.ProcessorCount / 2)
-    .WithPrompt("fehér, fekete, piros, zöld, sárga, kék, barna, lila, rózsaszín, narancssárga, szürke")
+    .WithPrompt("fehér, fekete, piros, zöld, sárga, kék, barna, lila, rózsaszín, narancs, szürke")
     .Build();
 MemoryStream ms = new MemoryStream();
 ms.Position = 44;
@@ -254,6 +333,7 @@ void WriteWavHeader(MemoryStream stream, int sampleRate, short channels, short b
 }
 bool SpeechCheck(MemoryStream stream)
     {
+
         int offset = 44;
         byte[] bytes = stream.ToArray();
         short[] Shortaray = new short[(bytes.Length - 44) / 2];
@@ -302,9 +382,4 @@ bool SpeechCheck(MemoryStream stream)
         return false;
     }
 }
-
-
-
-
-
 
