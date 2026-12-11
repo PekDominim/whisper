@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Channels;
 using Whisper.net;
 
+
 const string ModelFileName = "ggml-small.bin";
 using var audioFile = new AudioFileReader("assets/dlmusic.mp3");
 using var outputDevice = new WaveOut();
@@ -53,7 +54,7 @@ using var whisperFactory = WhisperFactory.FromPath(ModelFileName);
 
 using var processor = whisperFactory.CreateBuilder()
     .WithLanguage("hu")
-    .WithThreads(Environment.ProcessorCount/2)
+    .WithThreads(Environment.ProcessorCount / 2)
     .WithPrompt("fehér, fekete, piros, zöld, sárga, kék, barna, lila, rózsaszín, narancssárga, szürke")
     .Build();
 MemoryStream ms = new MemoryStream();
@@ -73,7 +74,7 @@ recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
             byte[] wavData = ms.ToArray();
             channel.Writer.TryWrite(wavData);
         }
-        
+
         ms.SetLength(0);
         ms.Position = 44;
     }
@@ -148,7 +149,7 @@ bool SpeechCheck(MemoryStream stream)
     int chunkamout = 0;
     double chunkaverage = 0;
     int pspeach = 0;
-    
+
 
     chunkamout = (int)Math.Ceiling((double)(Shortaray.Length - overlap) / step);
 
@@ -167,7 +168,7 @@ bool SpeechCheck(MemoryStream stream)
             chunk[i] = Math.Pow(Shortaray[start + i] / 32768.0, 2);
         }
         chunkaverage = Math.Sqrt(chunk.Average());
-        
+
         if (chunkaverage > 0.004)
         {
             pspeach += 1;
@@ -180,10 +181,6 @@ bool SpeechCheck(MemoryStream stream)
     }
     return false;
 }
-
-
-
-
 
 
 
