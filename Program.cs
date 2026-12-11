@@ -1,17 +1,163 @@
 ﻿using NAudio.Wave;
 using System.Net;
-using System.Reflection;
 using System.Text;
 using System.Threading.Channels;
 using Whisper.net;
+using Spectre.Console;
+using Spectre.Console.Rendering;
 
 
 const string ModelFileName = "ggml-small.bin";
 using var audioFile = new AudioFileReader("assets/dlmusic.mp3");
+using var menuMusic = new AudioFileReader("assets/menu.mp3");
 using var outputDevice = new WaveOut();
 const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{ModelFileName}";
 Console.OutputEncoding = Encoding.UTF8;
-var recorder = new WasapiRecorderBuilder()
+
+modeldowloader();
+if (mainscreen() == 0)   //innen folytasd
+{
+    
+}
+
+
+
+
+
+
+
+
+
+int mainscreen()
+{
+    string keypress = "";
+    int indexNumber = 0;
+    string[] options = new string[] { "start", "out" };
+    string color = "blue";
+    audioFile.Volume = 0.4f;
+    outputDevice.Init(menuMusic);
+    outputDevice.Play();
+    var shadow = FigletFont.Load("Ansii-shadow.flf");
+    var headline = new FigletText(shadow, "MASTERMIND")
+    {
+        Justification = Justify.Center
+    };
+
+    IRenderable Menu (){
+        var rows = new List<string>();
+        for (int i = 0; i < options.Length; i++)
+        {
+            if (indexNumber == i)
+            {
+                rows.Add($"[yellow]> {options[i]} <[/]");
+            }
+            else
+            {
+                rows.Add($"  {options[i]}  ");
+            }
+        }
+        return Align.Center(new Markup(string.Join("\n", rows)), VerticalAlignment.Top);
+    }
+
+    var layout = new Layout("Root")
+    .SplitRows(
+        new Layout("Header"),
+        new Layout("Menu"));
+
+
+    layout["Header"].Update(headline
+        );
+
+
+
+
+    layout["Menu"].Update(Menu()
+         );
+
+
+    AnsiConsole.Live(layout)
+        .Start(ctx =>
+        {
+            double phase = 0;
+
+            while (true)
+            {
+                byte r = (byte)(Math.Sin(phase) * 127 + 128);
+                byte g = (byte)(Math.Sin(phase + 2 * Math.PI / 3) * 127 + 128);
+                byte b = (byte)(Math.Sin(phase + 4 * Math.PI / 3) * 127 + 128);
+
+                headline.Color = new Color(r, g, b);
+                if (Console.KeyAvailable)
+                {
+                    keypress = Convert.ToString(Console.ReadKey(true).Key);
+                    if (keypress== "UpArrow")
+                    {
+                        indexNumber -= 1;
+                        if (indexNumber < 0)
+                        {
+                            indexNumber = 1;
+                        }
+                    }
+                    if (keypress == "DownArrow")
+                    {
+                        indexNumber +=1;
+                        if (indexNumber > 1)
+                        {
+                            indexNumber = 0;
+                        }
+                    }
+                    if (keypress == "Enter")
+                    {
+                        break;
+                    }
+                }
+                layout["Menu"].Update(Menu());
+                ctx.Refresh();
+
+                phase += 0.08;
+                Thread.Sleep(40);
+            }
+
+            Console.ReadKey(intercept: true);
+        });
+    outputDevice.Stop();
+    Console.Clear();
+    return indexNumber;
+}
+void modeldowloader()
+{
+    if (!File.Exists(ModelFileName))
+    {
+        Console.WriteLine("A program működéséhez szükséges elemek egy része nem található.");
+        Console.WriteLine("Szeretnéd letölteni? (nincs tényleges választásod, a program enélkül nem működik)");
+        Console.WriteLine("A letöltéshez nyomj entert, a kilépéshez bármi mást");
+        var choive = Console.ReadKey().Key;
+        if (choive != ConsoleKey.Enter)
+        {
+            Console.Clear();
+            using (StreamReader sr = new StreamReader("assets/finger.txt", Encoding.UTF8))
+            {
+                Console.WriteLine(sr.ReadToEnd());
+            }
+            Environment.Exit(0);
+        }
+        Console.WriteLine("Letöltés folyamatban, ez néhány percet vehet igénybe. (de elvileg nem fog)");
+        audioFile.Volume = 0.4f;
+        outputDevice.Init(audioFile);
+        outputDevice.Play();
+        using (var client = new WebClient())
+        {
+            client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
+            client.DownloadFile("https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf", "Ansii-shadow.flf");  
+
+        }
+        Console.WriteLine("Letöltés kész");
+        outputDevice.Stop();
+        Task.Delay(1500).Wait();
+    }
+}
+async Task voicerec()
+{var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
     .Build();
 var channel = Channel.CreateBounded<byte[]>(
@@ -22,33 +168,7 @@ var channel = Channel.CreateBounded<byte[]>(
         SingleReader = true
     });
 
-if (!File.Exists(ModelFileName))
-{
-    Console.WriteLine("A program működéséhez szükséges elemek egy része nem található.");
-    Console.WriteLine("Szeretnéd letölteni? (nincs tényleges választásod, a program enélkül nem működik)");
-    Console.WriteLine("A letöltéshez nyomj entert, a kilépéshez bármi mást");
-    var choive = Console.ReadKey().Key;
-    if (choive != ConsoleKey.Enter)
-    {
-        Console.Clear();
-        using (StreamReader sr = new StreamReader("assets/finger.txt", Encoding.UTF8))
-        {
-            Console.WriteLine(sr.ReadToEnd());
-        }
-        Environment.Exit(0);
-    }
-    Console.WriteLine("Letöltés folyamatban, ez néhány percet vehet igénybe. (de elvileg nem fog)");
-    audioFile.Volume = 0.4f;
-    outputDevice.Init(audioFile);
-    outputDevice.Play();
-    using (var client = new WebClient())
-    {
-        client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
-    }
-    Console.WriteLine("Letöltés kész");
-    outputDevice.Stop();
-    Task.Delay(1500).Wait();
-}
+
 
 using var whisperFactory = WhisperFactory.FromPath(ModelFileName);
 
@@ -133,54 +253,58 @@ void WriteWavHeader(MemoryStream stream, int sampleRate, short channels, short b
 
 }
 bool SpeechCheck(MemoryStream stream)
-{
-    int offset = 44;
-    byte[] bytes = stream.ToArray();
-    short[] Shortaray = new short[(bytes.Length - 44) / 2];
-    for (int i = 0; i < Shortaray.Length; i += 1)
     {
-        Shortaray[i] = BitConverter.ToInt16(bytes, i * 2 + offset);
-
-    }
-
-    int chunksize = 400;
-    int overlap = 160;
-    int step = chunksize - overlap; //240
-    int chunkamout = 0;
-    double chunkaverage = 0;
-    int pspeach = 0;
-
-
-    chunkamout = (int)Math.Ceiling((double)(Shortaray.Length - overlap) / step);
-
-    //chunk eleme: /32768 aztán sqr
-    //chunk: elemek átlaga majd gyökvonás
-
-    double[] chunk = new double[chunksize];
-
-    for (int j = 0; j < chunkamout; j++)
-    {
-        Array.Clear(chunk, 0, chunksize);
-        int start = j * step;
-
-        for (int i = 0; i < chunksize && (start + i) < Shortaray.Length; i += 1)
+        int offset = 44;
+        byte[] bytes = stream.ToArray();
+        short[] Shortaray = new short[(bytes.Length - 44) / 2];
+        for (int i = 0; i < Shortaray.Length; i += 1)
         {
-            chunk[i] = Math.Pow(Shortaray[start + i] / 32768.0, 2);
-        }
-        chunkaverage = Math.Sqrt(chunk.Average());
+            Shortaray[i] = BitConverter.ToInt16(bytes, i * 2 + offset);
 
-        if (chunkaverage > 0.004)
-        {
-            pspeach += 1;
         }
 
+        int chunksize = 400;
+        int overlap = 160;
+        int step = chunksize - overlap; //240
+        int chunkamout = 0;
+        double chunkaverage = 0;
+        int pspeach = 0;
+
+
+        chunkamout = (int)Math.Ceiling((double)(Shortaray.Length - overlap) / step);
+
+        //chunk eleme: /32768 aztán sqr
+        //chunk: elemek átlaga majd gyökvonás
+
+        double[] chunk = new double[chunksize];
+
+        for (int j = 0; j < chunkamout; j++)
+        {
+            Array.Clear(chunk, 0, chunksize);
+            int start = j * step;
+
+            for (int i = 0; i < chunksize && (start + i) < Shortaray.Length; i += 1)
+            {
+                chunk[i] = Math.Pow(Shortaray[start + i] / 32768.0, 2);
+            }
+            chunkaverage = Math.Sqrt(chunk.Average());
+
+            if (chunkaverage > 0.055)
+            {
+                pspeach += 1;
+            }
+
+        }
+        if ((double)pspeach / chunkamout > 0.25)
+        {
+            return true;
+        }
+        return false;
     }
-    if ((double)pspeach / chunkamout > 0.06)
-    {
-        return true;
-    }
-    return false;
 }
+
+
+
 
 
 
