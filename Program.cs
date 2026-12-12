@@ -24,7 +24,7 @@ while (true)
     switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "OUT" }))
     {
         case 0: // START
-            switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }))
+            switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }, Color.Orange1))
             {
                 case 0:
                     // MASTERMIND 
@@ -39,11 +39,19 @@ while (true)
             break;
 
         case 1: // OPTIONS
-            // Beállítások kezelése
+            switch(showmenu("options", new string[] {"GAMEPLAY", "BACK" }, Color.Gray))
+            {
+                case 0:
+                    
+                    break;
+                case 1:
+                    // FŐMENÜ
+                    break;
+            }
             break;
 
         case 2: // OUT
-            Console.Clear();
+            
             Environment.Exit(0);
             break;
     }
@@ -57,16 +65,14 @@ while (true)
 
 
 
-int showmenu(string title, string[] options)
+int showmenu(string title, string[] options, Color color=default)
 {
     string keypress = "";
     int indexNumber = 0;
-    string color = "blue";
     audioFile.Volume = 0.4f;
     outputDevice.Init(menuMusic);
     outputDevice.Play();
     var shadow = FigletFont.Load("Ansii-shadow.flf");
-    var compact = FigletFont.Load("assets/AnsiCompact-trimmed.flf");
     string[] colorlist = new string[] { 
         "[Cyan on Red]",
         "[Magenta on Green]",
@@ -87,7 +93,9 @@ int showmenu(string title, string[] options)
     var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
+        
     };
+    headline.Color(color);
 
     IRenderable Menu()
     {
@@ -143,11 +151,15 @@ int showmenu(string title, string[] options)
 
             while (true)
             {
-                byte r = (byte)(Math.Sin(phase) * 127 + 128);
-                byte g = (byte)(Math.Sin(phase + 2 * Math.PI / 3) * 127 + 128);
-                byte b = (byte)(Math.Sin(phase + 4 * Math.PI / 3) * 127 + 128);
+                if (color == default)
+                {
+                    byte r = (byte)(Math.Sin(phase) * 127 + 128);
+                    byte g = (byte)(Math.Sin(phase + 2 * Math.PI / 3) * 127 + 128);
+                    byte b = (byte)(Math.Sin(phase + 4 * Math.PI / 3) * 127 + 128);
 
-                headline.Color = new Color(r, g, b);
+                    headline.Color = new Color(r, g, b);
+                }
+
                 if (Console.KeyAvailable)
                 {
                     currentcolor++;
@@ -225,7 +237,7 @@ void modeldowloader()
         outputDevice.Play();
         using (var client = new WebClient())
         {
-            /*client.DownloadFile(ModelDownloadUrl, ModelFileName);*/  //dont forget to replace it with httpclient and add status bar
+            client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
             client.DownloadFile("https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf", "Ansii-shadow.flf");  
             client.DownloadFile("https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf", "Ansii-compact.flf");  
 
@@ -235,6 +247,38 @@ void modeldowloader()
         Task.Delay(1500).Wait();
     }
 }
+
+void Mastermind()
+{
+    int coloramount = 4;
+    int[] colorcode = new int[coloramount];
+    int[] colorguess = new int[coloramount];
+    for (int i = 0; i < coloramount; i++)
+    {
+        colorcode[i] = new Random().Next(11);
+    }
+    for (int i = 0; i < coloramount; i++)
+    {
+        Console.WriteLine("Guess color");
+        colorguess[i] = Convert.ToInt32(Console.ReadLine());
+    }
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 async Task voicerec()
 {var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
