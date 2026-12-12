@@ -162,6 +162,7 @@ int showmenu(string title, string[] options, Color color=default)
 
                 if (Console.KeyAvailable)
                 {
+                    playSound("assets/key_press.mp3");
                     currentcolor++;
                     if (currentcolor > colorlist.Length - 1)
                     {
@@ -427,3 +428,13 @@ bool SpeechCheck(MemoryStream stream)
     }
 }
 
+void playSound(string path)
+{
+    using var sound = new AudioFileReader(path);
+    using var sfxDevice = new WaveOut();
+    sfxDevice.Init(sound);
+    sfxDevice.Play();
+
+    oPlaybackStopped
+
+}
