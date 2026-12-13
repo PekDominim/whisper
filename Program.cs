@@ -5,15 +5,27 @@ using System.Threading.Channels;
 using Whisper.net;
 using Spectre.Console;
 using Spectre.Console.Rendering;
+using System.Text.Json;
+using System.Security.Cryptography.X509Certificates;
 
 
 const string ModelFileName = "ggml-small.bin";
 using var audioFile = new AudioFileReader("assets/dlmusic.mp3");
-using var menuMusic = new AudioFileReader("assets/menu.mp3");
-using var outputDevice = new WaveOut();
 const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{ModelFileName}";
 Console.OutputEncoding = Encoding.UTF8;
 bool intro = true;
+Soundtrack soundtrack = new Soundtrack();
+var data = new Dictionary<string, object>
+{
+    ["settings"] = new Dictionary<string, object>
+    {
+        ["volume"] = new Dictionary<string, object>
+        {
+            ["soundtrack"] = 4,
+            ["sfx"] = 4
+        }
+    }
+};
 
 
 
@@ -39,10 +51,11 @@ while (true)
             break;
 
         case 1: // OPTIONS
-            switch(showmenu("options", new string[] {"GAMEPLAY", "BACK" }, Color.Gray))
+            switch(showmenu("options", new string[] { "AUDIO" }, Color.Gray))
             {
                 case 0:
                     
+                    showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], Color.Red);
                     break;
                 case 1:
                     // FŐMENÜ
@@ -69,10 +82,7 @@ int showmenu(string title, string[] options, Color color=default)
 {
     string keypress = "";
     int indexNumber = 0;
-    audioFile.Volume = 0.4f;
-    outputDevice.Init(menuMusic);
-    outputDevice.Play();
-    var shadow = FigletFont.Load("Ansii-shadow.flf");
+    soundtrack.Play("assets/menu.mp3", 0.4f);
     string[] colorlist = new string[] { 
         "[Cyan on Red]",
         "[Magenta on Green]",
@@ -90,12 +100,24 @@ int showmenu(string title, string[] options, Color color=default)
         "[Gray23 on Silver]",
         "[Gray15 on White]" };
     int currentcolor = 0;
+    var shadow = FigletFont.Load("Ansii-shadow.flf");
     var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
         
     };
-    headline.Color(color);
+
+
+    var layout = new Layout("Root")
+    .SplitRows(
+        new Layout("Header").Size(8),
+        new Layout("Menu"));
+
+    layout["Header"].Update(headline
+        );
+
+    layout["Menu"].Update(new Markup(string.Empty)
+         );
 
     IRenderable Menu()
     {
@@ -115,20 +137,12 @@ int showmenu(string title, string[] options, Color color=default)
         return Align.Center(new Markup(string.Join("\n", rows)), VerticalAlignment.Top);
     }
 
-    var layout = new Layout("Root")
-    .SplitRows(
-        new Layout("Header").Size(8),
-        new Layout("Menu"));
-
-
-    layout["Header"].Update(headline
-        );
 
 
 
 
-    layout["Menu"].Update(new Markup(string.Empty)
-         );
+
+
 
 
     AnsiConsole.Live(layout)
@@ -199,10 +213,15 @@ int showmenu(string title, string[] options, Color color=default)
 
             
         });
-    outputDevice.Stop();
+    
     Console.Clear();
     return indexNumber;
 }
+
+
+
+
+
 void modeldowloader()
 {
     string[] neededfiles = new string[]
@@ -233,9 +252,8 @@ void modeldowloader()
             Environment.Exit(0);
         }
         Console.WriteLine("Letöltés folyamatban, ez néhány percet vehet igénybe. (de elvileg nem fog)");
-        audioFile.Volume = 0.4f;
-        outputDevice.Init(audioFile);
-        outputDevice.Play();
+        soundtrack.Play("assets/dlmusic.mp3", 0.4f);
+
         using (var client = new WebClient())
         {
             client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
@@ -244,7 +262,7 @@ void modeldowloader()
 
         }
         Console.WriteLine("Letöltés kész");
-        outputDevice.Stop();
+        soundtrack.Stop();
         Task.Delay(1500).Wait();
     }
 }
@@ -430,11 +448,211 @@ bool SpeechCheck(MemoryStream stream)
 
 void playSound(string path)
 {
-    using var sound = new AudioFileReader(path);
-    using var sfxDevice = new WaveOut();
+    var sound = new AudioFileReader(path);
+    var sfxDevice = new WaveOut();
+    sound.Volume = 1f;
     sfxDevice.Init(sound);
     sfxDevice.Play();
 
-    oPlaybackStopped
+   sfxDevice.PlaybackStopped += (sender, e) =>
+    {
+        sfxDevice.Dispose();
+        sound.Dispose();
+    };
 
+}
+
+
+int showsettings(string title, Dictionary<string, object> path, Color color = default)
+{
+    int variable = 0;
+    string keypress = "";
+    int indexNumber = 0;
+    string[] options = new string[path.Count];
+    for (int i = 0; i < path.Count; i++)
+    {
+        options[i] = path.Keys.ElementAt(i);
+    }
+    soundtrack.Play("assets/menu.mp3", 0.4f);
+    string[] colorlist = new string[] {
+        "[Cyan on Red]",
+        "[Magenta on Green]",
+        "[Yellow on Blue]",
+        "[Blue3 on Orange1]",
+        "[BlueViolet on Yellow]",
+        "[Green1 on Purple]",
+        "[Green3 on Magenta]",
+        "[Red3 on Cyan]",
+        "[Maroon on Teal]",
+        "[Navy on Olive]",
+        "[Teal on Maroon]",
+        "[DarkOrange on Navy]",
+        "[DarkBlue on Gold1]",
+        "[Gray23 on Silver]",
+        "[Gray15 on White]" };
+    int currentcolor = 0;
+    var shadow = FigletFont.Load("Ansii-shadow.flf");
+    var headline = new FigletText(shadow, title.ToUpper())
+    {
+        Justification = Justify.Center
+
+    };
+
+
+    var layout = new Layout("Root")
+    .SplitRows(
+        new Layout("Header").Size(8),
+        new Layout("Menu"));
+
+    layout["Header"].Update(headline
+        );
+
+    layout["Menu"].Update(new Markup(string.Empty)
+         );
+
+    IRenderable Menu()
+    {
+        var rows = new List<string>();
+        for (int i = 0; i < options.Length; i++)
+        {
+            int value = Convert.ToInt32(path[options[i]]);
+            if (indexNumber == i)
+            {
+                
+
+                rows.Add(colorlist[currentcolor] + options[i] + new string('█', (value / 10)) + new string('▒', 10 - (value / 10)) + " " + value + "[/]");
+            }
+            else
+            {
+                rows.Add(options[i] + new string('█', (value / 10)) + new string('▒', 10 - (value / 10)) + " " + value);
+
+            }
+        }
+        
+
+
+        return Align.Center(new Markup(string.Join("\n", rows)), VerticalAlignment.Top);
+    }
+
+
+
+
+
+
+
+
+
+    AnsiConsole.Live(layout)
+        .Start(ctx =>
+        {
+            
+
+            
+
+
+            while (true)
+            {
+                
+
+                if (Console.KeyAvailable)
+                {
+                    playSound("assets/key_press.mp3");
+                    currentcolor++;
+                    if (currentcolor > colorlist.Length - 1)
+                    {
+                        currentcolor = 0;
+                    }
+                    keypress = Convert.ToString(Console.ReadKey(true).Key);
+                    if (keypress == "UpArrow")
+                    {
+                        indexNumber -= 1;
+                        if (indexNumber < 0)
+                        {
+                            indexNumber = options.Length - 1;
+                        }
+                    }
+                    if (keypress == "DownArrow")
+                    {
+                        indexNumber += 1;
+                        if (indexNumber > options.Length - 1)
+                        {
+                            indexNumber = 0;
+                        }
+                    }
+                    if (keypress == "LeftArrow")
+                    {
+                        variable -= 1;
+                        if (variable < 0)
+                        {
+                            variable = 0;
+                        }
+                    }
+                    if (keypress == "RightArrow")
+                    {
+                        variable += 1;
+                        if (variable > 100)
+                        {
+                            variable = 100;
+                        }
+                    }
+                    if (keypress == "Enter")
+                    {
+                        break;
+                    }
+                }
+                layout["Menu"].Update(Menu());
+                ctx.Refresh();
+
+
+                Thread.Sleep(40);
+            }
+
+
+        });
+
+    Console.Clear();
+    return indexNumber;
+}
+
+
+
+
+
+
+
+
+
+public class Soundtrack
+{
+    private WaveOut musicDevice;
+    private AudioFileReader music;
+
+    public void Play(string path, float volume= 0.4f)
+    {
+        if (musicDevice != null)
+            return;
+        music = new AudioFileReader(path);
+        musicDevice = new WaveOut
+        {
+            Volume = volume
+        };
+        musicDevice.Init(music);
+        
+        musicDevice.PlaybackStopped += (sender, e) =>
+        {
+            musicDevice.Dispose();
+            music.Dispose();
+            musicDevice = null;
+        };
+        musicDevice.Play();
+    }
+    public void Stop()
+    {
+        musicDevice?.Stop();
+    }
+    public void SetVolume(float volume)
+    {
+
+            musicDevice.Volume = volume;
+    }
 }
