@@ -15,14 +15,15 @@ const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/r
 Console.OutputEncoding = Encoding.UTF8;
 bool intro = true;
 Soundtrack soundtrack = new Soundtrack();
+bool settingsout = true;
 var data = new Dictionary<string, object>
 {
     ["settings"] = new Dictionary<string, object>
     {
         ["volume"] = new Dictionary<string, object>
         {
-            ["soundtrack"] = 0.4f,
-            ["sfx"] = 0.4f
+            ["soundtrack"] = 3f,
+            ["sfx"] = 3f
         }
     }
 };
@@ -35,6 +36,7 @@ var volume = (Dictionary<string, object>)settings["volume"];
 modeldowloader();
 while (true)
 {
+    settingsout = true;
     switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "OUT" }))
     {
         case 0: // START
@@ -53,15 +55,19 @@ while (true)
             break;
 
         case 1: // OPTIONS
-            switch(showmenu("options", new string[] { "AUDIO" }, Color.Gray))
+            while (settingsout)
             {
-                case 0:
-                    
-                    showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f ,Color.Red);
-                    break;
-                case 1:
-                    // FŐMENÜ
-                    break;
+                switch (showmenu("options", new string[] { "AUDIO", "OUT" }, Color.Gray))
+                {
+                    case 0:
+
+                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 1f, Color.Red);
+                        break;
+                    case 1:
+                        // FŐMENÜ
+                        settingsout = false;
+                        break;
+                }
             }
             break;
 
@@ -465,8 +471,9 @@ void playSound(string path)
 }
 
 
-int showsettings(string title, Dictionary<string, object> path, float increment,Color color = default)
+int showsettings(string title, Dictionary<string, object> path, float increment, Color color = default)
 {
+    float max = increment*10;
     float variable = 0;
     string keypress = "";
     int indexNumber = 0;
@@ -475,7 +482,7 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
     {
         options[i] = path.Keys.ElementAt(i);
     }
-    var celling = Math.Pow(10, Math.Ceiling(Math.Log10(increment)));
+
     soundtrack.Play("assets/menu.mp3", 0.4f);
     string[] colorlist = new string[] {
         "[Cyan on Red]",
@@ -498,78 +505,58 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
     var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
-
     };
-
 
     var layout = new Layout("Root")
     .SplitRows(
         new Layout("Header").Size(8),
         new Layout("Menu"));
 
-    layout["Header"].Update(headline
-        );
+    layout["Header"].Update(headline);
 
-    layout["Menu"].Update(new Markup(string.Empty)
-         );
+    layout["Menu"].Update(new Markup(string.Empty));
 
     IRenderable Menu()
     {
         var rows = new List<string>();
         for (int i = 0; i < options.Length; i++)
         {
+            float value = Convert.ToSingle(path[options[i]]); 
 
-                float value = (float)(path[options[i]]);
+
+            int filled = Math.Clamp((int)Math.Round(value / max * 10), 0, 10);
+            string bar = new string('█', filled) + new string('▒', 10 - filled);
 
             if (indexNumber == i)
             {
-                
-
-                rows.Add(colorlist[currentcolor] + options[i] + new string('█', (int)(value / 10)) + new string('▒', (int)(increment*10 - (value / 10))) + " " + value.ToString("0.##") + "[/]");
+                rows.Add(colorlist[currentcolor] + options[i] + bar + " " + value.ToString("0.##") + "[/]");
             }
             else
             {
-                rows.Add(options[i] + new string('█', (int)(value / 10)) + new string('▒', (int)(10 - (value / 10))) + " " + value.ToString("0.##"));
-
+                rows.Add(options[i] + bar + " " + value.ToString("0.##"));
             }
         }
-        
-
 
         return Align.Center(new Markup(string.Join("\n", rows)), VerticalAlignment.Top);
     }
 
-
-
-
-
-
-
-
-
     AnsiConsole.Live(layout)
         .Start(ctx =>
         {
-            
-
-            
-
-
             while (true)
             {
-                
-
                 if (Console.KeyAvailable)
                 {
                     playSound("assets/key_press.mp3");
-                    currentcolor++;
-                    if (currentcolor > colorlist.Length - 1)
-                    {
-                        currentcolor = 0;
-                    }
+                    
                     keypress = Convert.ToString(Console.ReadKey(true).Key);
                     if (keypress == "UpArrow")
                     {
+                        currentcolor++;
+                        if (currentcolor > colorlist.Length - 1)
+                        {
+                            currentcolor = 0;
+                        }
                         indexNumber -= 1;
                         if (indexNumber < 0)
                         {
@@ -579,6 +566,11 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                     if (keypress == "DownArrow")
                     {
                         indexNumber += 1;
+                        currentcolor++;
+                        if (currentcolor > colorlist.Length - 1)
+                        {
+                            currentcolor = 0;
+                        }
                         if (indexNumber > options.Length - 1)
                         {
                             indexNumber = 0;
@@ -586,19 +578,23 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                     }
                     if (keypress == "LeftArrow")
                     {
-                        variable -= 1;
+
+                        variable = Convert.ToSingle(path[options[indexNumber]]) - increment;
                         if (variable < 0)
                         {
                             variable = 0;
                         }
+                        path[options[indexNumber]] = (float)Math.Round(variable, 2);
                     }
                     if (keypress == "RightArrow")
                     {
-                        variable += increment;
-                        if (variable > celling)
+
+                        variable = Convert.ToSingle(path[options[indexNumber]]) + increment;
+                        if (variable > max)
                         {
-                            variable = 100;
+                            variable = max;
                         }
+                        path[options[indexNumber]] = (float)Math.Round(variable, 2);
                     }
                     if (keypress == "Enter")
                     {
@@ -608,11 +604,8 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                 layout["Menu"].Update(Menu());
                 ctx.Refresh();
 
-
                 Thread.Sleep(40);
             }
-
-
         });
 
     Console.Clear();
