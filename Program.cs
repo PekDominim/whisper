@@ -21,11 +21,13 @@ var data = new Dictionary<string, object>
     {
         ["volume"] = new Dictionary<string, object>
         {
-            ["soundtrack"] = 4,
-            ["sfx"] = 4
+            ["soundtrack"] = 0.4f,
+            ["sfx"] = 0.4f
         }
     }
 };
+var settings = (Dictionary<string, object>)data["settings"];
+var volume = (Dictionary<string, object>)settings["volume"];
 
 
 
@@ -55,7 +57,7 @@ while (true)
             {
                 case 0:
                     
-                    showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], Color.Red);
+                    showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f ,Color.Red);
                     break;
                 case 1:
                     // FŐMENÜ
@@ -463,9 +465,9 @@ void playSound(string path)
 }
 
 
-int showsettings(string title, Dictionary<string, object> path, Color color = default)
+int showsettings(string title, Dictionary<string, object> path, float increment,Color color = default)
 {
-    int variable = 0;
+    float variable = 0;
     string keypress = "";
     int indexNumber = 0;
     string[] options = new string[path.Count];
@@ -473,6 +475,7 @@ int showsettings(string title, Dictionary<string, object> path, Color color = de
     {
         options[i] = path.Keys.ElementAt(i);
     }
+    var celling = Math.Pow(10, Math.Ceiling(Math.Log10(increment)));
     soundtrack.Play("assets/menu.mp3", 0.4f);
     string[] colorlist = new string[] {
         "[Cyan on Red]",
@@ -515,16 +518,18 @@ int showsettings(string title, Dictionary<string, object> path, Color color = de
         var rows = new List<string>();
         for (int i = 0; i < options.Length; i++)
         {
-            int value = Convert.ToInt32(path[options[i]]);
+
+                float value = (float)(path[options[i]]);
+
             if (indexNumber == i)
             {
                 
 
-                rows.Add(colorlist[currentcolor] + options[i] + new string('█', (value / 10)) + new string('▒', 10 - (value / 10)) + " " + value + "[/]");
+                rows.Add(colorlist[currentcolor] + options[i] + new string('█', (int)(value / 10)) + new string('▒', (int)(increment*10 - (value / 10))) + " " + value.ToString("0.##") + "[/]");
             }
             else
             {
-                rows.Add(options[i] + new string('█', (value / 10)) + new string('▒', 10 - (value / 10)) + " " + value);
+                rows.Add(options[i] + new string('█', (int)(value / 10)) + new string('▒', (int)(10 - (value / 10))) + " " + value.ToString("0.##"));
 
             }
         }
@@ -589,8 +594,8 @@ int showsettings(string title, Dictionary<string, object> path, Color color = de
                     }
                     if (keypress == "RightArrow")
                     {
-                        variable += 1;
-                        if (variable > 100)
+                        variable += increment;
+                        if (variable > celling)
                         {
                             variable = 100;
                         }
