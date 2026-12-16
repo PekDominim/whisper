@@ -16,14 +16,15 @@ Console.OutputEncoding = Encoding.UTF8;
 bool intro = true;
 Soundtrack soundtrack = new Soundtrack();
 bool settingsout = true;
+
 var data = new Dictionary<string, object>
 {
     ["settings"] = new Dictionary<string, object>
     {
         ["volume"] = new Dictionary<string, object>
         {
-            ["soundtrack"] = 3f,
-            ["sfx"] = 3f
+            ["soundtrack"] = 0.4f,
+            ["sfx"] = 0.8f
         }
     }
 };
@@ -61,7 +62,7 @@ while (true)
                 {
                     case 0:
 
-                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 1f, Color.Red);
+                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f, Color.Red);
                         break;
                     case 1:
                         // FŐMENÜ
@@ -458,7 +459,7 @@ void playSound(string path)
 {
     var sound = new AudioFileReader(path);
     var sfxDevice = new WaveOut();
-    sound.Volume = 1f;
+    sound.Volume = (float)volume["sfx"];
     sfxDevice.Init(sound);
     sfxDevice.Play();
 
@@ -547,7 +548,6 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
             {
                 if (Console.KeyAvailable)
                 {
-                    playSound("assets/key_press.mp3");
                     
                     keypress = Convert.ToString(Console.ReadKey(true).Key);
                     if (keypress == "UpArrow")
@@ -600,6 +600,7 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                     {
                         break;
                     }
+                    playSound("assets/key_press.mp3");
                 }
                 layout["Menu"].Update(Menu());
                 ctx.Refresh();
