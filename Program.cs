@@ -26,7 +26,7 @@ if (!File.Exists("data.dll"))
         {
             ["volume"] = new Dictionary<string, object>
             {
-                ["soundtrack"] = 0.2f,
+                ["soundtrack"] = 0.4f,
                 ["sfx"] = 0.8f
             }
         }
@@ -55,6 +55,7 @@ while (true)
             {
                 case 0:
                     // MASTERMIND 
+                    Mastermind();
                     break;
                 case 1:
                     // SZÍNÖZÖN 
@@ -295,19 +296,246 @@ void modeldowloader()
 
 void Mastermind()
 {
-    int coloramount = 4;
-    int[] colorcode = new int[coloramount];
-    int[] colorguess = new int[coloramount];
-    for (int i = 0; i < coloramount; i++)
+    const int codeLength = 4;
+    const int maxAttempts = 10;
+
+    // Same Hungarian color names as the Whisper prompt, so voice input can map onto them later
+    (string name, string style)[] palette =
     {
-        colorcode[i] = new Random().Next(11);
-    }
-    for (int i = 0; i < coloramount; i++)
+        ("piros",   "red"),
+        ("zöld",    "green"),
+        ("sárga",   "yellow"),
+        ("kék",     "dodgerblue1"),
+        ("lila",    "mediumpurple1"),
+        ("narancs", "orange1"),
+    };
+    int colorCount = palette.Length;
+
+    int[] code = new int[codeLength];
+    for (int i = 0; i < codeLength; i++)
+        code[i] = Random.Shared.Next(colorCount);
+
+    int[] current = new int[codeLength];
+    Array.Fill(current, -1); // -1 = empty slot
+    var history = new List<(int[] guess, int exact, int misplaced)>();
+    int cursor = 0;
+    bool finished = false;
+    bool quit = false;
+    string status = "";
+    double phase = 0;
+
+    soundtrack.Play("assets/menu.mp3", 0.4f);
+
+    var headline = new FigletText(FigletFont.Load("Ansii-compact.flf"), "MASTERMIND")
     {
-        Console.WriteLine("Guess color");
-        colorguess[i] = Convert.ToInt32(Console.ReadLine());
+        Justification = Justify.Center
+    };
+
+    var layout = new Layout("Root")
+        .SplitRows(
+            new Layout("Header").Size(5),
+            new Layout("Board"),
+            new Layout("Status").Size(4));
+    layout["Header"].Update(headline);
+
+    string legend = string.Join("  ", palette.Select((p, i) => $"[{p.style}]{i + 1} {p.name}[/]"));
+
+    // ---------- helpers ----------
+
+    string Peg(int c, bool selected = false)
+    {
+        string peg = c < 0 ? "[grey]○[/]" : $"[{palette[c].style}]●[/]";
+        return selected ? $"[on grey30] {peg} [/]" : $" {peg} ";
     }
 
+    string Feedback(int exact, int misplaced)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < codeLength; i++)
+        {
+            if (i < exact) sb.Append("[white]●[/] ");              // right color, right place
+            else if (i < exact + misplaced) sb.Append("[white]○[/] "); // right color, wrong place
+            else sb.Append("[grey]·[/] ");
+        }
+        return sb.ToString();
+    }
+
+    (int exact, int misplaced) Score(int[] guess)
+    {
+        bool[] codeUsed = new bool[codeLength];
+        bool[] guessUsed = new bool[codeLength];
+        int exact = 0, misplaced = 0;
+
+        // Pass 1: exact matches
+        for (int i = 0; i < codeLength; i++)
+        {
+            if (guess[i] == code[i])
+            {
+                exact++;
+                codeUsed[i] = true;
+                guessUsed[i] = true;
+            }
+        }
+        // Pass 2: right color, wrong place (each code peg used at most once)
+        for (int i = 0; i < codeLength; i++)
+        {
+            if (guessUsed[i]) continue;
+            for (int j = 0; j < codeLength; j++)
+            {
+                if (!codeUsed[j] && guess[i] == code[j])
+                {
+                    misplaced++;
+                    codeUsed[j] = true;
+                    break;
+                }
+            }
+        }
+        return (exact, misplaced);
+    }
+
+    IRenderable Board()
+    {
+        var rows = new List<string>();
+
+        string secret = finished
+            ? string.Join("", code.Select(c => Peg(c)))
+            : string.Join("", code.Select(_ => " [grey]?[/] "));
+        rows.Add($"[grey]KÓD[/]  {secret}");
+        rows.Add("");
+
+        for (int a = 0; a < maxAttempts; a++)
+        {
+            string label = $"[grey]{a + 1,2}.[/]";
+            if (a < history.Count)
+            {
+                var h = history[a];
+                rows.Add($"{label} {string.Join("", h.guess.Select(c => Peg(c)))} {Feedback(h.exact, h.misplaced)}");
+            }
+            else if (a == history.Count && !finished)
+            {
+                string slots = string.Join("", current.Select((c, i) => Peg(c, i == cursor)));
+                rows.Add($"{label} {slots} {Feedback(0, 0)}");
+            }
+            else
+            {
+                string empty = string.Join("", Enumerable.Repeat(" [grey]·[/] ", codeLength));
+                rows.Add($"{label} {empty} {Feedback(0, 0)}");
+            }
+        }
+
+        var panel = new Panel(new Markup(string.Join("\n", rows)))
+        {
+            Border = BoxBorder.Rounded,
+            Expand = false
+        };
+        return Align.Center(panel, VerticalAlignment.Top);
+    }
+
+    // ---------- main loop ----------
+
+    AnsiConsole.Live(layout)
+        .Start(ctx =>
+        {
+            while (!quit)
+            {
+                // rainbow header, same as the menus
+                byte r = (byte)(Math.Sin(phase) * 127 + 128);
+                byte g = (byte)(Math.Sin(phase + 2 * Math.PI / 3) * 127 + 128);
+                byte b = (byte)(Math.Sin(phase + 4 * Math.PI / 3) * 127 + 128);
+                headline.Color = new Color(r, g, b);
+
+                if (Console.KeyAvailable)
+                {
+                    var key = Console.ReadKey(true).Key;
+                    playSound("assets/key_press.mp3");
+
+                    if (finished)
+                    {
+                        if (key == ConsoleKey.Enter || key == ConsoleKey.Escape)
+                            quit = true;
+                    }
+                    else
+                    {
+                        switch (key)
+                        {
+                            case ConsoleKey.LeftArrow:
+                                cursor = (cursor + codeLength - 1) % codeLength;
+                                break;
+
+                            case ConsoleKey.RightArrow:
+                                cursor = (cursor + 1) % codeLength;
+                                break;
+
+                            case ConsoleKey.UpArrow:
+                                current[cursor] = (current[cursor] + 1) % colorCount;
+                                status = "";
+                                break;
+
+                            case ConsoleKey.DownArrow:
+                                current[cursor] = current[cursor] < 0
+                                    ? colorCount - 1
+                                    : (current[cursor] + colorCount - 1) % colorCount;
+                                status = "";
+                                break;
+
+                            case ConsoleKey.Escape:
+                                quit = true;
+                                break;
+
+                            case ConsoleKey.Enter:
+                                {
+                                    if (current.Contains(-1))
+                                    {
+                                        status = "[red]Minden mezőt ki kell tölteni![/]";
+                                        break;
+                                    }
+
+                                    var (exact, misplaced) = Score(current);
+                                    history.Add((current.ToArray(), exact, misplaced));
+                                    Array.Fill(current, -1);
+                                    cursor = 0;
+                                    status = "";
+
+                                    if (exact == codeLength)
+                                    {
+                                        finished = true;
+                                        status = $"[green]Gratulálok! {history.Count}. tippre kitaláltad![/] [grey]ENTER - vissza[/]";
+                                    }
+                                    else if (history.Count == maxAttempts)
+                                    {
+                                        finished = true;
+                                        status = "[red]Elbasztad![/] [grey]A kód a felső sorban. ENTER - vissza[/]";
+                                    }
+                                    break;
+                                }
+
+                            default:
+                                int n = key is >= ConsoleKey.D1 and <= ConsoleKey.D9 ? key - ConsoleKey.D1
+                                      : key is >= ConsoleKey.NumPad1 and <= ConsoleKey.NumPad9 ? key - ConsoleKey.NumPad1
+                                      : -1;
+                                if (n >= 0 && n < colorCount)
+                                {
+                                    current[cursor] = n;
+                                    cursor = (cursor + 1) % codeLength;
+                                    status = "";
+                                }
+                                break;
+                        }
+                    }
+                }
+
+                layout["Board"].Update(Board());
+                layout["Status"].Update(Align.Center(
+                    new Markup($"{status}\n{legend}\n[grey]←→ mező   ↑↓ szín   1-{colorCount} gyors választás   ENTER tipp   ESC kilépés[/]"),
+                    VerticalAlignment.Top));
+                ctx.Refresh();
+
+                phase += 0.08;
+                Thread.Sleep(40);
+            }
+        });
+
+    Console.Clear();
 }
 
 
