@@ -44,7 +44,7 @@ var volume = (Dictionary<string, object>)settings["volume"];
 
 
 
-modeldowloader();
+await modeldowloader();
 while (true)
 {
     settingsout = true;
@@ -55,6 +55,9 @@ while (true)
             {
                 case 0:
                     // MASTERMIND 
+
+                        Mastermind();
+
                     break;
                 case 1:
                     // SZÍNÖZÖN 
@@ -248,7 +251,7 @@ int showmenu(string title, string[] options, Color color=default)
 
 
 
-void modeldowloader()
+async Task modeldowloader()
 {
     string[] neededfiles = new string[]
     {
@@ -280,13 +283,84 @@ void modeldowloader()
         Console.WriteLine("Letöltés folyamatban, ez néhány percet vehet igénybe. (de elvileg nem fog)");
         soundtrack.Play("assets/dlmusic.mp3", 0.4f);
 
-        using (var client = new WebClient())
-        {
-            client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
-            client.DownloadFile("https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf", "Ansii-shadow.flf");  
-            client.DownloadFile("https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf", "Ansii-compact.flf");  
+        using var client = new HttpClient();
 
+var downloads = new[]
+{
+    (ModelDownloadUrl, ModelFileName, "AI Model"),
+    (
+        "https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf",
+        "Ansii-shadow.flf",
+        "ANSI Shadow Font"
+    ),
+    (
+        "https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf",
+        "Ansii-compact.flf",
+        "ANSI Compact Font"
+    )
+};
+
+await AnsiConsole.Progress()
+    .AutoClear(false)
+    .HideCompleted(false)
+    .Columns(
+        new TaskDescriptionColumn(),
+        new ProgressBarColumn(),
+        new PercentageColumn(),
+        new DownloadedColumn(),
+        new SpinnerColumn()
+    )
+    .StartAsync(async ctx =>
+    {
+        foreach (var (url, file, name) in downloads)
+        {
+            var task = ctx.AddTask($"[cyan]{name}[/]");
+
+            using var response = await client.GetAsync(
+                url,
+                HttpCompletionOption.ResponseHeadersRead
+            );
+
+            response.EnsureSuccessStatusCode();
+
+            var totalBytes = response.Content.Headers.ContentLength;
+
+            await using var stream =
+                await response.Content.ReadAsStreamAsync();
+
+            await using var fileStream = new FileStream(
+                file,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                81920,
+                true
+            );
+
+            var buffer = new byte[81920];
+            long totalRead = 0;
+            int bytesRead;
+
+            while ((bytesRead = await stream.ReadAsync(buffer)) > 0)
+            {
+                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
+
+                totalRead += bytesRead;
+
+                if (totalBytes.HasValue && totalBytes.Value > 0)
+                {
+                    task.Value = (double)totalRead / totalBytes.Value * 100;
+                }
+            }
+
+            task.Value = 100;
+            task.Description = $"[green]✓ {name}[/]";
         }
+    });
+
+AnsiConsole.MarkupLine(
+    "\n[bold green]✓ All downloads completed successfully![/]"
+);
         Console.WriteLine("Letöltés kész");
         soundtrack.Stop();
         Task.Delay(1500).Wait();
@@ -295,19 +369,7 @@ void modeldowloader()
 
 void Mastermind()
 {
-    int coloramount = 4;
-    int[] colorcode = new int[coloramount];
-    int[] colorguess = new int[coloramount];
-    for (int i = 0; i < coloramount; i++)
-    {
-        colorcode[i] = new Random().Next(11);
-    }
-    for (int i = 0; i < coloramount; i++)
-    {
-        Console.WriteLine("Guess color");
-        colorguess[i] = Convert.ToInt32(Console.ReadLine());
-    }
-
+    
 }
 
 
