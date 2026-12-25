@@ -5,8 +5,8 @@ using System.Threading.Channels;
 using Whisper.net;
 using Spectre.Console;
 using Spectre.Console.Rendering;
-using Ceras;
-
+using System.Text.Json;
+using System.Security.Cryptography.X509Certificates;
 
 
 const string ModelFileName = "ggml-small.bin";
@@ -16,28 +16,18 @@ Console.OutputEncoding = Encoding.UTF8;
 bool intro = true;
 Soundtrack soundtrack = new Soundtrack();
 bool settingsout = true;
-var ceras = new CerasSerializer();
-Dictionary<string, object> data;
-if (!File.Exists("data.dll"))
-{
-    data = new Dictionary<string, object>
-    {
-        ["settings"] = new Dictionary<string, object>
-        {
-            ["volume"] = new Dictionary<string, object>
-            {
-                ["soundtrack"] = 0.2f,
-                ["sfx"] = 0.8f
-            }
-        }
-    };
-File.WriteAllBytes("data.dll", ceras.Serialize(data));
-}
-else
-{
-     data = ceras.Deserialize<Dictionary<string, object>>(File.ReadAllBytes("data.dll"));
-}
 
+var data = new Dictionary<string, object>
+{
+    ["settings"] = new Dictionary<string, object>
+    {
+        ["volume"] = new Dictionary<string, object>
+        {
+            ["soundtrack"] = 0.4f,
+            ["sfx"] = 0.8f
+        }
+    }
+};
 var settings = (Dictionary<string, object>)data["settings"];
 var volume = (Dictionary<string, object>)settings["volume"];
 
@@ -75,14 +65,7 @@ while (true)
                 {
                     case 0:
 
-                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f, Color.Red, 
-                            (name, value)=>
-                            {
-                                if (name == "soundtrack")
-                                {
-                                    soundtrack.SetVolume((float)value);
-                                }
-                            });
+                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f, Color.Red);
                         break;
                     case 1:
                         // FŐMENÜ
@@ -551,7 +534,7 @@ void playSound(string path)
 }
 
 
-int showsettings(string title, Dictionary<string, object> path, float increment, Color color = default, Action<string, float>? onValueChange = null)
+int showsettings(string title, Dictionary<string, object> path, float increment, Color color = default)
 {
     float max = increment*10;
     float variable = 0;
@@ -664,7 +647,6 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                             variable = 0;
                         }
                         path[options[indexNumber]] = (float)Math.Round(variable, 2);
-                        onValueChange?.Invoke(options[indexNumber], (float)path[options[indexNumber]]);
                     }
                     if (keypress == "RightArrow")
                     {
@@ -675,11 +657,9 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                             variable = max;
                         }
                         path[options[indexNumber]] = (float)Math.Round(variable, 2);
-                        onValueChange?.Invoke(options[indexNumber], (float)path[options[indexNumber]]);
                     }
                     if (keypress == "Enter")
                     {
-                        File.WriteAllBytes("data.dll", ceras.Serialize(data));
                         break;
                     }
                     playSound("assets/key_press.mp3");
