@@ -5,36 +5,46 @@ using System.Threading.Channels;
 using Whisper.net;
 using Spectre.Console;
 using Spectre.Console.Rendering;
-using System.Text.Json;
-using System.Security.Cryptography.X509Certificates;
+using Ceras;
+
 
 
 const string ModelFileName = "ggml-small.bin";
 using var audioFile = new AudioFileReader("assets/dlmusic.mp3");
 const string ModelDownloadUrl = $"https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{ModelFileName}";
 Console.OutputEncoding = Encoding.UTF8;
-bool intro = true;
+bool intro = false; //set this back to true
 Soundtrack soundtrack = new Soundtrack();
 bool settingsout = true;
-
-var data = new Dictionary<string, object>
+var ceras = new CerasSerializer();
+Dictionary<string, object> data;
+if (!File.Exists("data.dll"))
 {
-    ["settings"] = new Dictionary<string, object>
+    data = new Dictionary<string, object>
     {
-        ["volume"] = new Dictionary<string, object>
+        ["settings"] = new Dictionary<string, object>
         {
-            ["soundtrack"] = 0.4f,
-            ["sfx"] = 0.8f
+            ["volume"] = new Dictionary<string, object>
+            {
+                ["soundtrack"] = 0.2f,
+                ["sfx"] = 0.8f
+            }
         }
-    }
-};
+    };
+    File.WriteAllBytes("data.dll", ceras.Serialize(data));
+}
+else
+{
+    data = ceras.Deserialize<Dictionary<string, object>>(File.ReadAllBytes("data.dll"));
+}
+
 var settings = (Dictionary<string, object>)data["settings"];
 var volume = (Dictionary<string, object>)settings["volume"];
 
 
 
 
-await modeldowloader();
+modeldowloader();
 while (true)
 {
     settingsout = true;
@@ -44,10 +54,8 @@ while (true)
             switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }, Color.Orange1))
             {
                 case 0:
-                    // MASTERMIND 
-
-                        Mastermind();
-
+                    // MASTERMIND
+                    Mastermind();
                     break;
                 case 1:
                     // SZÍNÖZÖN 
@@ -65,7 +73,14 @@ while (true)
                 {
                     case 0:
 
-                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f, Color.Red);
+                        showsettings("AUDIO", (Dictionary<string, object>)((Dictionary<string, object>)data["settings"])["volume"], 0.1f, Color.Red,
+                            (name, value) =>
+                            {
+                                if (name == "soundtrack")
+                                {
+                                    soundtrack.SetVolume((float)value);
+                                }
+                            });
                         break;
                     case 1:
                         // FŐMENÜ
@@ -76,7 +91,7 @@ while (true)
             break;
 
         case 2: // OUT
-            
+
             Environment.Exit(0);
             break;
     }
@@ -90,12 +105,12 @@ while (true)
 
 
 
-int showmenu(string title, string[] options, Color color=default)
+int showmenu(string title, string[] options, Color color = default)
 {
     string keypress = "";
     int indexNumber = 0;
     soundtrack.Play("assets/menu.mp3", 0.4f);
-    string[] colorlist = new string[] { 
+    string[] colorlist = new string[] {
         "[Cyan on Red]",
         "[Magenta on Green]",
         "[Yellow on Blue]",
@@ -116,7 +131,7 @@ int showmenu(string title, string[] options, Color color=default)
     var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
-        
+
     };
 
 
@@ -139,7 +154,7 @@ int showmenu(string title, string[] options, Color color=default)
             if (indexNumber == i)
             {
                 rows.Add($"{colorlist[currentcolor]} > {options[i]} < [/]");
-                
+
             }
             else
             {
@@ -173,7 +188,7 @@ int showmenu(string title, string[] options, Color color=default)
                 }
                 intro = false;
             }
-            
+
 
             while (true)
             {
@@ -195,7 +210,7 @@ int showmenu(string title, string[] options, Color color=default)
                         currentcolor = 0;
                     }
                     keypress = Convert.ToString(Console.ReadKey(true).Key);
-                    if (keypress== "UpArrow")
+                    if (keypress == "UpArrow")
                     {
                         indexNumber -= 1;
                         if (indexNumber < 0)
@@ -205,7 +220,7 @@ int showmenu(string title, string[] options, Color color=default)
                     }
                     if (keypress == "DownArrow")
                     {
-                        indexNumber +=1;
+                        indexNumber += 1;
                         if (indexNumber > options.Length - 1)
                         {
                             indexNumber = 0;
@@ -223,9 +238,9 @@ int showmenu(string title, string[] options, Color color=default)
                 Thread.Sleep(40);
             }
 
-            
+
         });
-    
+
     Console.Clear();
     return indexNumber;
 }
@@ -234,7 +249,7 @@ int showmenu(string title, string[] options, Color color=default)
 
 
 
-async Task modeldowloader()
+void modeldowloader()
 {
     string[] neededfiles = new string[]
     {
@@ -266,93 +281,198 @@ async Task modeldowloader()
         Console.WriteLine("Letöltés folyamatban, ez néhány percet vehet igénybe. (de elvileg nem fog)");
         soundtrack.Play("assets/dlmusic.mp3", 0.4f);
 
-        using var client = new HttpClient();
-
-var downloads = new[]
-{
-    (ModelDownloadUrl, ModelFileName, "AI Model"),
-    (
-        "https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf",
-        "Ansii-shadow.flf",
-        "ANSI Shadow Font"
-    ),
-    (
-        "https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf",
-        "Ansii-compact.flf",
-        "ANSI Compact Font"
-    )
-};
-
-await AnsiConsole.Progress()
-    .AutoClear(false)
-    .HideCompleted(false)
-    .Columns(
-        new TaskDescriptionColumn(),
-        new ProgressBarColumn(),
-        new PercentageColumn(),
-        new DownloadedColumn(),
-        new SpinnerColumn()
-    )
-    .StartAsync(async ctx =>
-    {
-        foreach (var (url, file, name) in downloads)
+        using (var client = new WebClient())
         {
-            var task = ctx.AddTask($"[cyan]{name}[/]");
+            client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
+            client.DownloadFile("https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf", "Ansii-shadow.flf");
+            client.DownloadFile("https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf", "Ansii-compact.flf");
 
-            using var response = await client.GetAsync(
-                url,
-                HttpCompletionOption.ResponseHeadersRead
-            );
-
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength;
-
-            await using var stream =
-                await response.Content.ReadAsStreamAsync();
-
-            await using var fileStream = new FileStream(
-                file,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                81920,
-                true
-            );
-
-            var buffer = new byte[81920];
-            long totalRead = 0;
-            int bytesRead;
-
-            while ((bytesRead = await stream.ReadAsync(buffer)) > 0)
-            {
-                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
-
-                totalRead += bytesRead;
-
-                if (totalBytes.HasValue && totalBytes.Value > 0)
-                {
-                    task.Value = (double)totalRead / totalBytes.Value * 100;
-                }
-            }
-
-            task.Value = 100;
-            task.Description = $"[green]✓ {name}[/]";
         }
-    });
-
-AnsiConsole.MarkupLine(
-    "\n[bold green]✓ All downloads completed successfully![/]"
-);
         Console.WriteLine("Letöltés kész");
         soundtrack.Stop();
         Task.Delay(1500).Wait();
     }
 }
 
+void Mastermind()
+{
+    Color background = new Color(133, 68, 68);
+    Color line = new Color(165, 100, 100);
+    Color frame = new Color(53, 111, 112);
+
+    Color[] balls = new Color[]
+    {
+        new Color(240, 240, 240), // fehér
+        new Color(0, 0, 0),       // fekete
+        new Color(240, 40, 40),   // piros
+        new Color(50, 150, 60),   // zöld
+        new Color(250, 235, 40),  // sárga
+        new Color(35, 45, 200),   // kék
+        new Color(85, 45, 10),    // barna
+        new Color(150, 55, 155),  // lila
+        new Color(250, 160, 165), // rózsaszín
+        new Color(245, 145, 35),  // narancs
+        new Color(150, 150, 150)  // szürke
+    };
+
+    Canvas board = new Canvas(26, 45); // width, height
+    int vpos = 0;
+    int displayypos = 0;
+    int?[] choice = new int?[4];
+    int currentpos = 0;
+    void drawBoard(bool newline = false)
+    {
+        void drawLine(int ypos = 0, int colorIndex = 0)
+        {
+            for (int y = 0 + ypos; y < 5 + ypos; y++)
+            {
+                for (int x = 0; x < 26; x++)
+                {
+
+                    if ((y == 0 + ypos || y == 4 + ypos) && x != 0)
+                    {
+                        board.SetPixel(x, y, line);
+                    }
+                    else if (x > 21 && x < 26 && y > 0 + ypos && y < 4 + ypos)
+                    {
+                        board.SetPixel(x, y, balls[colorIndex]);
+                    }
+                    else
+                    {
+                        board.SetPixel(x, y, background);
+                    }
+                }
+            }
+            for (int y = 0 + ypos; y < 5 + ypos; y++)
+            {
+                for (int x = 1; x < 26; x += 4)
+                {
+                    board.SetPixel(x, y, line);
+                }
+            }
+            for (int x = 3; x < 26; x += 4)
+            {
+                if (x < 16)
+                {
+                    board.SetPixel(x, 2 + ypos, Color.Black);
+                }
+                else if (x == 19)
+                {
+                    board.SetPixel(x + 1, 1 + ypos, Color.Black);
+                    board.SetPixel(x - 1, 1 + ypos, Color.Black);
+                    board.SetPixel(x + 1, 3 + ypos, Color.Black);
+                    board.SetPixel(x - 1, 3 + ypos, Color.Black);
+                }
+
+            }
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            drawLine(i * 4, i % 11);
+
+
+        }
+    }
+        AnsiConsole.Live(board)
+            .Start(ctx =>
+            {
+                while (true)
+                {
+                    if (Console.KeyAvailable)
+                    {
+                        var key = Console.ReadKey(true).Key;
+                        if (key == ConsoleKey.UpArrow)
+                        {
+                            vpos -= 1;
+                            if (vpos < 0)
+                            {
+                                vpos = 0;
+                            }
+                        }
+                        else if (key == ConsoleKey.DownArrow)
+                        {
+                            vpos += 1;
+                            if (vpos > 9)
+                            {
+                                vpos = 9;
+                            }
+                        }
+                        else if (key == ConsoleKey.Spacebar)
+                        {
+                            if (currentpos < 4)
+                            {
+                                choice[currentpos] = vpos;
+                                currentpos++;
+
+                            }
+                        }
+                        else if (key == ConsoleKey.Backspace)
+                        {
+                            if (currentpos > 0)
+                            {
+                                currentpos--;
+                                choice[currentpos] = null;
+                            }
+                        }
+                        else if (key == ConsoleKey.Enter)
+                        {
+
+                            if (currentpos == 4)
+                            {
+                                drawBoard(true);
+                                displayypos += 4;
+                                choice = new int?[4];
+                                currentpos = 0;
+                            }
+                        }
+                    }
+                    drawBoard();
+                    for (int x = 21; x < 26; x++)
+                    {
+
+                        for (int y = 0 + vpos * 4; y < 5 + vpos * 4; y++)
+                        {
+                            if (y == 0 + vpos * 4 || y == 4 + vpos * 4)
+                            {
+                                board.SetPixel(x, y, frame);
+
+
+                            }
+                            else if (x == 21 || x == 25)
+                            {
+                                board.SetPixel(x, y, frame);
+
+
+                            }
+                        }
+                    }
+                    int positon = 0;
+                    for (int start = 2; start <= 14; start += 4)   // which square
+                    {
+                        if (choice[positon] == null)
+                        {
+                            positon++;
+                            continue;
+                        }
+                        for (int y = 1 + displayypos; y <= 3 + displayypos; y++)               // rows of that square
+                        {
+                            for (int x = start; x < start + 3; x++)  // columns of that square
+                            {
+                                board.SetPixel(x, y, balls[choice[positon].Value]);
+
+                            }
+                        }
+                        positon++;
+                    }
+
+
+                    ctx.Refresh();
+                }
+            });
+        Console.ReadKey();
+
 
     }
-}
 
 
 
@@ -368,103 +488,104 @@ AnsiConsole.MarkupLine(
 
 
 
-async Task voicerec()
-{var recorder = new WasapiRecorderBuilder()
+    async Task voicerec()
+{
+    var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
     .Build();
-var channel = Channel.CreateBounded<byte[]>(
-    new BoundedChannelOptions(1)
-    {
-        FullMode = BoundedChannelFullMode.DropOldest,
-        SingleWriter = true,
-        SingleReader = true
-    });
-
-
-
-using var whisperFactory = WhisperFactory.FromPath(ModelFileName);
-
-using var processor = whisperFactory.CreateBuilder()
-    .WithLanguage("hu")
-    .WithThreads(Environment.ProcessorCount / 2)
-    .WithPrompt("fehér, fekete, piros, zöld, sárga, kék, barna, lila, rózsaszín, narancs, szürke")
-    .Build();
-MemoryStream ms = new MemoryStream();
-ms.Position = 44;
-
-recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
-{
-    byte[] aray = buffer.ToArray();
-    ms.Write(aray, 0, aray.Length);
-
-    if (ms.Length > 48000 + 44)
-    {
-        if (SpeechCheck(ms))
+    var channel = Channel.CreateBounded<byte[]>(
+        new BoundedChannelOptions(1)
         {
-            Console.WriteLine(ms.Length);
-            WriteWavHeader(ms, sampleRate: 16000, channels: 1, bitsPerSample: 16);
-            byte[] wavData = ms.ToArray();
-            channel.Writer.TryWrite(wavData);
-        }
-
-        ms.SetLength(0);
-        ms.Position = 44;
-    }
-};
-var transcriptionTask = trasnciptAudio();
-
-recorder.StartRecording();
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleWriter = true,
+            SingleReader = true
+        });
 
 
 
+    using var whisperFactory = WhisperFactory.FromPath(ModelFileName);
 
+    using var processor = whisperFactory.CreateBuilder()
+        .WithLanguage("hu")
+        .WithThreads(Environment.ProcessorCount / 2)
+        .WithPrompt("fehér, fekete, piros, zöld, sárga, kék, barna, lila, rózsaszín, narancs, szürke")
+        .Build();
+    MemoryStream ms = new MemoryStream();
+    ms.Position = 44;
 
-
-
-
-async Task trasnciptAudio()
-{
-    await foreach (byte[] output in channel.Reader.ReadAllAsync())
+    recorder.DataAvailable += (buffer, flags, devicePosition, qpcPosition) =>
     {
-        using MemoryStream porcessabledata = new MemoryStream(output);
-        await foreach (var result in processor.ProcessAsync(porcessabledata))
+        byte[] aray = buffer.ToArray();
+        ms.Write(aray, 0, aray.Length);
+
+        if (ms.Length > 48000 + 44)
         {
-            Console.WriteLine($"{result.Start}->{result.End}: {result.Text}");
+            if (SpeechCheck(ms))
+            {
+                Console.WriteLine(ms.Length);
+                WriteWavHeader(ms, sampleRate: 16000, channels: 1, bitsPerSample: 16);
+                byte[] wavData = ms.ToArray();
+                channel.Writer.TryWrite(wavData);
+            }
+
+            ms.SetLength(0);
+            ms.Position = 44;
+        }
+    };
+    var transcriptionTask = trasnciptAudio();
+
+    recorder.StartRecording();
+
+
+
+
+
+
+
+
+    async Task trasnciptAudio()
+    {
+        await foreach (byte[] output in channel.Reader.ReadAllAsync())
+        {
+            using MemoryStream porcessabledata = new MemoryStream(output);
+            await foreach (var result in processor.ProcessAsync(porcessabledata))
+            {
+                Console.WriteLine($"{result.Start}->{result.End}: {result.Text}");
+            }
         }
     }
-}
 
-await transcriptionTask;
-void WriteWavHeader(MemoryStream stream, int sampleRate, short channels, short bitsPerSample)
-{
-    short blockAlign = (short)(channels * (bitsPerSample / 8));
-    int dataLength = (int)(stream.Length - 44);
-    int byteRate = sampleRate * blockAlign;
-    int subChunk2Size = dataLength;
-    int chunkSize = 36 + subChunk2Size;
+    await transcriptionTask;
+    void WriteWavHeader(MemoryStream stream, int sampleRate, short channels, short bitsPerSample)
+    {
+        short blockAlign = (short)(channels * (bitsPerSample / 8));
+        int dataLength = (int)(stream.Length - 44);
+        int byteRate = sampleRate * blockAlign;
+        int subChunk2Size = dataLength;
+        int chunkSize = 36 + subChunk2Size;
 
-    stream.Position = 0;
-    using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
-    writer.Write(Encoding.ASCII.GetBytes("RIFF"));
-    writer.Write(chunkSize);
-    writer.Write(Encoding.ASCII.GetBytes("WAVE"));
+        stream.Position = 0;
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        writer.Write(Encoding.ASCII.GetBytes("RIFF"));
+        writer.Write(chunkSize);
+        writer.Write(Encoding.ASCII.GetBytes("WAVE"));
 
-    writer.Write(Encoding.ASCII.GetBytes("fmt "));
-    writer.Write(16);
-    writer.Write((short)1);
-    writer.Write(channels);
-    writer.Write(sampleRate);
-    writer.Write(byteRate);
-    writer.Write(blockAlign);
-    writer.Write(bitsPerSample);
+        writer.Write(Encoding.ASCII.GetBytes("fmt "));
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write(channels);
+        writer.Write(sampleRate);
+        writer.Write(byteRate);
+        writer.Write(blockAlign);
+        writer.Write(bitsPerSample);
 
-    writer.Write(Encoding.ASCII.GetBytes("data"));
-    writer.Write(subChunk2Size);
-    writer.Flush();
-    stream.Position = 0;
+        writer.Write(Encoding.ASCII.GetBytes("data"));
+        writer.Write(subChunk2Size);
+        writer.Flush();
+        stream.Position = 0;
 
-}
-bool SpeechCheck(MemoryStream stream)
+    }
+    bool SpeechCheck(MemoryStream stream)
     {
 
         int offset = 44;
@@ -524,7 +645,7 @@ void playSound(string path)
     sfxDevice.Init(sound);
     sfxDevice.Play();
 
-   sfxDevice.PlaybackStopped += (sender, e) =>
+    sfxDevice.PlaybackStopped += (sender, e) =>
     {
         sfxDevice.Dispose();
         sound.Dispose();
@@ -533,9 +654,9 @@ void playSound(string path)
 }
 
 
-int showsettings(string title, Dictionary<string, object> path, float increment, Color color = default)
+int showsettings(string title, Dictionary<string, object> path, float increment, Color color = default, Action<string, float>? onValueChange = null)
 {
-    float max = increment*10;
+    float max = increment * 10;
     float variable = 0;
     string keypress = "";
     int indexNumber = 0;
@@ -583,7 +704,7 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
         var rows = new List<string>();
         for (int i = 0; i < options.Length; i++)
         {
-            float value = Convert.ToSingle(path[options[i]]); 
+            float value = Convert.ToSingle(path[options[i]]);
 
 
             int filled = Math.Clamp((int)Math.Round(value / max * 10), 0, 10);
@@ -609,7 +730,7 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
             {
                 if (Console.KeyAvailable)
                 {
-                    
+
                     keypress = Convert.ToString(Console.ReadKey(true).Key);
                     if (keypress == "UpArrow")
                     {
@@ -646,6 +767,7 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                             variable = 0;
                         }
                         path[options[indexNumber]] = (float)Math.Round(variable, 2);
+                        onValueChange?.Invoke(options[indexNumber], (float)path[options[indexNumber]]);
                     }
                     if (keypress == "RightArrow")
                     {
@@ -656,9 +778,11 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
                             variable = max;
                         }
                         path[options[indexNumber]] = (float)Math.Round(variable, 2);
+                        onValueChange?.Invoke(options[indexNumber], (float)path[options[indexNumber]]);
                     }
                     if (keypress == "Enter")
                     {
+                        File.WriteAllBytes("data.dll", ceras.Serialize(data));
                         break;
                     }
                     playSound("assets/key_press.mp3");
@@ -687,7 +811,7 @@ public class Soundtrack
     private WaveOut musicDevice;
     private AudioFileReader music;
 
-    public void Play(string path, float volume= 0.4f)
+    public void Play(string path, float volume = 0.4f)
     {
         if (musicDevice != null)
             return;
@@ -697,7 +821,7 @@ public class Soundtrack
             Volume = volume
         };
         musicDevice.Init(music);
-        
+
         musicDevice.PlaybackStopped += (sender, e) =>
         {
             musicDevice.Dispose();
@@ -713,6 +837,7 @@ public class Soundtrack
     public void SetVolume(float volume)
     {
 
-            musicDevice.Volume = volume;
+        musicDevice.Volume = volume;
     }
 }
+
