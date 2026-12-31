@@ -317,8 +317,8 @@ void Mastermind()
 
     Canvas board = new Canvas(30, 45); // width, height
     int vpos = 0;
-    int displayypos = 0;
-    int currentpos = 0;
+    int hpos = 0;
+    int linepos = 0;
     Color?[][] playerChoice = new Color?[10][];
 
     for (int i = 0; i < 10; i++)
@@ -331,6 +331,13 @@ void Mastermind()
     {
         result[i] = new int?[4];
     }
+    void drawLine()
+    {
+        for (int i =0; i<41; i++)
+        {
+            board.SetPixel(0, i, background);
+        }
+    }
     void drawEmpty(int offsetX=0, int offsetY=0)
     {
         for (int x = 0; x < 5; x++)
@@ -339,7 +346,7 @@ void Mastermind()
             {
                 if (x == 0 || x == 4 || y == 0 || y == 4)
                 {
-                    int actualX = x + (offsetX) * 4;
+                    int actualX = x + offsetX * 4 + 1;
                     int actualY = y + (offsetY) * 4;
                     board.SetPixel(actualX, actualY, line);
                 }
@@ -351,13 +358,14 @@ void Mastermind()
             {
                 if (x == 0 || x == 2 || y == 0 || y == 2)
                 {
-                    int actualX = x + (offsetX)*4;
+                    int actualX = x + offsetX * 4 + 1;
                     int actualY = y + (offsetY)*4;
                     board.SetPixel(actualX + 1, actualY + 1, background);
                 }
             }
         }
-        
+        board.SetPixel(2  + (offsetX) * 4 + 1, 2 + (offsetY) * 4, Color.Black);
+
     }
     void drawFeedback(int?[] array, int offsetX = 0, int offsetY = 0 )
     {
@@ -367,7 +375,7 @@ void Mastermind()
             {
                 if (x == 0 || x == 4 || y == 0 || y == 4)
                 {
-                    int actualX = x + (offsetX) * 4;
+                    int actualX = x + offsetX * 4 + 1;
                     int actualY = y + (offsetY) * 4;
                     board.SetPixel(actualX, actualY, line);
                 }
@@ -378,7 +386,7 @@ void Mastermind()
             for (int y = 0; y < 3; y++)
             {
                 
-                    int actualX = x + (offsetX) * 4;
+                    int actualX = x + (offsetX) * 4 + 1;
                     int actualY = y + (offsetY) * 4;
                     board.SetPixel(actualX + 1, actualY + 1, background);
                 
@@ -392,16 +400,16 @@ void Mastermind()
                 switch (array[index])
                 {
                     case 0:
-                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, line);
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, line);
                         break;
                     case 1:
-                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, Color.White);
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, Color.White);
                         break;
                     case 2:
-                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, Color.Black);
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, Color.Black);
                         break;
                     case null:
-                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, line);
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, line);
                         break;
                 }
 
@@ -409,7 +417,7 @@ void Mastermind()
             }
         }
     }
-    void drawColor(Color color,int offsetX = 0, int offsetY = 0)
+    void drawColor(Color color, int offsetX = 0, int offsetY = 0)
     {
         for (int x = 0; x < 5; x++)
         {
@@ -417,11 +425,11 @@ void Mastermind()
             {
                 if (x == 0 || x == 4 || y == 0 || y == 4)
                 {
-                    int actualX = x + (offsetX) * 4;
+                    int actualX = x + (offsetX) * 4 + 1;
                     int actualY = y + (offsetY) * 4;
-                    
-                        board.SetPixel(actualX, actualY, line);
-                    
+
+                    board.SetPixel(actualX, actualY, line);
+
                 }
             }
         }
@@ -430,12 +438,13 @@ void Mastermind()
             for (int y = 0; y < 3; y++)
             {
 
-                int actualX = x + (offsetX) * 4;
+                int actualX = x + (offsetX) * 4 + 1;
                 int actualY = y + (offsetY) * 4;
                 board.SetPixel(actualX + 1, actualY + 1, color);
 
             }
         }
+        
 
     }
     void drawFrame(int offsetX = 0, int offsetY = 0)
@@ -446,7 +455,7 @@ void Mastermind()
             {
                 if (x == 0 || x == 4 || y == 0 || y == 4)
                 {
-                    int actualX = x + (offsetX) * 4;
+                    int actualX = x + (offsetX) * 4 + 1;
                     int actualY = y + (offsetY) * 4;
 
                     board.SetPixel(actualX, actualY, frame);
@@ -456,7 +465,7 @@ void Mastermind()
         }
     }
     void drawBoard() {
-
+        drawLine();
         for (int y = 0; y < 10; y++)
         {
             for (int x = 0; x < 4; x++)
@@ -489,21 +498,42 @@ void Mastermind()
                 if (Console.KeyAvailable)
                 {
                     var key = Console.ReadKey(true).Key;
-                    if (key == ConsoleKey.UpArrow)
+                    switch (key)
                     {
-                        vpos -= 1;
-                        if (vpos < 0)
-                        {
-                            vpos = 0;
-                        }
-                    }
-                    else if (key == ConsoleKey.DownArrow)
-                    {
-                        vpos += 1;
-                        if (vpos > 9)
-                        {
-                            vpos = 9;
-                        }
+                        case ConsoleKey.UpArrow:
+                            vpos--;
+                            if (vpos < 0)
+                                vpos = 0;
+                            break;
+
+                        case ConsoleKey.DownArrow:
+                            vpos++;
+                            if (vpos > 9)
+                                vpos = 9;
+                            break;
+                        case ConsoleKey.Spacebar:
+                            playerChoice[linepos][hpos] = balls[vpos];
+                            if (hpos < 3)
+                            {
+                            hpos++;
+                            }
+                            break;
+                        case ConsoleKey.Backspace:
+                            playerChoice[linepos][hpos] = null;
+                            if (hpos > 0)
+                            {
+                                hpos--;
+                            }
+                            break;
+                        case ConsoleKey.Enter:
+                            if (!playerChoice[linepos].Contains(null))
+                            {
+                                linepos++;
+                                hpos = 0;
+                                if (linepos > 9)
+                                    linepos = 9;
+                            }
+                            break;
                     }
 
                     drawBoard();
