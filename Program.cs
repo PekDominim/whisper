@@ -315,161 +315,205 @@ void Mastermind()
         new Color(150, 150, 150)  // szürke
     };
 
-    Canvas board = new Canvas(26, 45); // width, height
+    Canvas board = new Canvas(30, 45); // width, height
     int vpos = 0;
     int displayypos = 0;
-    int?[] choice = new int?[4];
     int currentpos = 0;
-    void drawBoard(bool newline = false)
+    Color?[][] playerChoice = new Color?[10][];
+
+    for (int i = 0; i < 10; i++)
     {
-        void drawLine(int ypos = 0, int colorIndex = 0)
+        playerChoice[i] = new Color?[4];
+    }
+    int?[][] result = new int?[10][];
+
+    for (int i = 0; i < 10; i++)
+    {
+        result[i] = new int?[4];
+    }
+    void drawEmpty(int offsetX=0, int offsetY=0)
+    {
+        for (int x = 0; x < 5; x++)
         {
-            for (int y = 0 + ypos; y < 5 + ypos; y++)
+            for (int y = 0; y < 5; y++)
             {
-                for (int x = 0; x < 26; x++)
+                if (x == 0 || x == 4 || y == 0 || y == 4)
                 {
-
-                    if ((y == 0 + ypos || y == 4 + ypos) && x != 0)
-                    {
-                        board.SetPixel(x, y, line);
-                    }
-                    else if (x > 21 && x < 26 && y > 0 + ypos && y < 4 + ypos)
-                    {
-                        board.SetPixel(x, y, balls[colorIndex]);
-                    }
-                    else
-                    {
-                        board.SetPixel(x, y, background);
-                    }
+                    int actualX = x + (offsetX) * 4;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
                 }
-            }
-            for (int y = 0 + ypos; y < 5 + ypos; y++)
-            {
-                for (int x = 1; x < 26; x += 4)
-                {
-                    board.SetPixel(x, y, line);
-                }
-            }
-            for (int x = 3; x < 26; x += 4)
-            {
-                if (x < 16)
-                {
-                    board.SetPixel(x, 2 + ypos, Color.Black);
-                }
-                else if (x == 19)
-                {
-                    board.SetPixel(x + 1, 1 + ypos, Color.Black);
-                    board.SetPixel(x - 1, 1 + ypos, Color.Black);
-                    board.SetPixel(x + 1, 3 + ypos, Color.Black);
-                    board.SetPixel(x - 1, 3 + ypos, Color.Black);
-                }
-
             }
         }
-        for (int i = 0; i < 10; i++)
+        for (int x = 0; x < 3; x++)
         {
-            drawLine(i * 4, i % 11);
+            for (int y = 0; y < 3; y++)
+            {
+                if (x == 0 || x == 2 || y == 0 || y == 2)
+                {
+                    int actualX = x + (offsetX)*4;
+                    int actualY = y + (offsetY)*4;
+                    board.SetPixel(actualX + 1, actualY + 1, background);
+                }
+            }
+        }
+        
+    }
+    void drawFeedback(int?[] array, int offsetX = 0, int offsetY = 0 )
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + (offsetX) * 4;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                
+                    int actualX = x + (offsetX) * 4;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX + 1, actualY + 1, background);
+                
+            }
+        }
+        int index = 0;
+        for (int y = 1; y <= 3; y += 2)
+        {
+            for (int x = 1; x <= 3; x += 2)
+            {
+                switch (array[index])
+                {
+                    case 0:
+                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, line);
+                        break;
+                    case 1:
+                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, Color.White);
+                        break;
+                    case 2:
+                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, Color.Black);
+                        break;
+                    case null:
+                        board.SetPixel(x + offsetX * 4, y + offsetY * 4, line);
+                        break;
+                }
 
-
+                index++;
+            }
         }
     }
-        AnsiConsole.Live(board)
-            .Start(ctx =>
+    void drawColor(Color color,int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
             {
-                while (true)
+                if (x == 0 || x == 4 || y == 0 || y == 4)
                 {
-                    if (Console.KeyAvailable)
+                    int actualX = x + (offsetX) * 4;
+                    int actualY = y + (offsetY) * 4;
+                    
+                        board.SetPixel(actualX, actualY, line);
+                    
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+
+                int actualX = x + (offsetX) * 4;
+                int actualY = y + (offsetY) * 4;
+                board.SetPixel(actualX + 1, actualY + 1, color);
+
+            }
+        }
+
+    }
+    void drawFrame(int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + (offsetX) * 4;
+                    int actualY = y + (offsetY) * 4;
+
+                    board.SetPixel(actualX, actualY, frame);
+
+                }
+            }
+        }
+    }
+    void drawBoard() {
+
+        for (int y = 0; y < 10; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                if (playerChoice[y][x] != null)
+                {
+                    drawColor(playerChoice[y][x].Value, x, y);
+                }
+                else
+                {
+                    drawEmpty(x, y);
+                }
+            }
+            drawFeedback(result[y], 4, y);
+            drawColor(balls[y], 5, y);
+            
+        }
+
+            drawFrame(5, vpos);
+    }
+    
+   
+    AnsiConsole.Live(board)
+        .Start(ctx =>
+        {
+            drawBoard();
+            ctx.Refresh();
+            while (true)
+            {
+                if (Console.KeyAvailable)
+                {
+                    var key = Console.ReadKey(true).Key;
+                    if (key == ConsoleKey.UpArrow)
                     {
-                        var key = Console.ReadKey(true).Key;
-                        if (key == ConsoleKey.UpArrow)
+                        vpos -= 1;
+                        if (vpos < 0)
                         {
-                            vpos -= 1;
-                            if (vpos < 0)
-                            {
-                                vpos = 0;
-                            }
-                        }
-                        else if (key == ConsoleKey.DownArrow)
-                        {
-                            vpos += 1;
-                            if (vpos > 9)
-                            {
-                                vpos = 9;
-                            }
-                        }
-                        else if (key == ConsoleKey.Spacebar)
-                        {
-                            if (currentpos < 4)
-                            {
-                                choice[currentpos] = vpos;
-                                currentpos++;
-
-                            }
-                        }
-                        else if (key == ConsoleKey.Backspace)
-                        {
-                            if (currentpos > 0)
-                            {
-                                currentpos--;
-                                choice[currentpos] = null;
-                            }
-                        }
-                        else if (key == ConsoleKey.Enter)
-                        {
-
-                            if (currentpos == 4)
-                            {
-                                drawBoard(true);
-                                displayypos += 4;
-                                choice = new int?[4];
-                                currentpos = 0;
-                            }
+                            vpos = 0;
                         }
                     }
+                    else if (key == ConsoleKey.DownArrow)
+                    {
+                        vpos += 1;
+                        if (vpos > 9)
+                        {
+                            vpos = 9;
+                        }
+                    }
+
                     drawBoard();
-                    for (int x = 21; x < 26; x++)
-                    {
-
-                        for (int y = 0 + vpos * 4; y < 5 + vpos * 4; y++)
-                        {
-                            if (y == 0 + vpos * 4 || y == 4 + vpos * 4)
-                            {
-                                board.SetPixel(x, y, frame);
-
-
-                            }
-                            else if (x == 21 || x == 25)
-                            {
-                                board.SetPixel(x, y, frame);
-
-
-                            }
-                        }
-                    }
-                    int positon = 0;
-                    for (int start = 2; start <= 14; start += 4)   // which square
-                    {
-                        if (choice[positon] == null)
-                        {
-                            positon++;
-                            continue;
-                        }
-                        for (int y = 1 + displayypos; y <= 3 + displayypos; y++)               // rows of that square
-                        {
-                            for (int x = start; x < start + 3; x++)  // columns of that square
-                            {
-                                board.SetPixel(x, y, balls[choice[positon].Value]);
-
-                            }
-                        }
-                        positon++;
-                    }
 
 
                     ctx.Refresh();
                 }
-            });
-        Console.ReadKey();
+            }
+        });
+
 
 
     }
