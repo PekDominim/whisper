@@ -640,11 +640,11 @@ void Mastermind()
     bool gameOver = false;
     int[] secret = new int[4];
 
-    Random random = new Random();
+   
 
     for (int i = 0; i < 4; i++)
     {
-        secret[i] = random.Next(balls.Length);
+        secret[i] = Random.Shared.Next(balls.Length);
     }
     int?[] evaluate(int?[] guess)
     {
