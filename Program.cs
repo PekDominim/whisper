@@ -16,7 +16,15 @@ Console.OutputEncoding = Encoding.UTF8;
 bool intro = false; //set this back to true
 Soundtrack soundtrack = new Soundtrack();
 bool settingsout = true;
-var ceras = new CerasSerializer();
+
+
+var config = new SerializerConfig();
+config.Advanced.SkipCompilerGeneratedFields = false;
+
+var ceras = new CerasSerializer(config);
+
+
+
 Dictionary<string, object> data;
 if (!File.Exists("data.dll"))
 {
@@ -41,14 +49,23 @@ else
 var settings = (Dictionary<string, object>)data["settings"];
 var volume = (Dictionary<string, object>)settings["volume"];
 
+List<GameHistory> gameHistories;
 
+if (File.Exists("history.dll"))
+{
+    gameHistories = ceras.Deserialize<List<GameHistory>>(File.ReadAllBytes("history.dll"));
+}
+else
+{
+    gameHistories = new List<GameHistory>();
+}
 
 
 modeldowloader();
 while (true)
 {
     settingsout = true;
-    switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "OUT" }))
+    switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "STATS", "OUT" }))
     {
         case 0: // START
             switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }, Color.Orange1))
@@ -90,7 +107,21 @@ while (true)
             }
             break;
 
-        case 2: // OUT
+        case 2: // STATS
+            switch (ShowStats())
+            {
+                case 0:
+                    // PLAYS
+                    displayGames();
+                    break;
+                case 1:
+                    // FŐMENÜ
+                    break;
+                } 
+                break;
+                
+
+        case 3: // OUT
 
             Environment.Exit(0);
             break;
@@ -246,7 +277,71 @@ int showmenu(string title, string[] options, Color color = default)
 }
 
 
+int ShowStats()
+{
+    int index = 0;
+    string[] options = { "PLAYS", "OUT" };
+    playSound("assets/key_press.mp3");
 
+    int wins = 0;
+    foreach (var game in gameHistories)
+    {
+        if (game.Won)
+            wins++;
+    }
+
+    string info = $"Games played: [bold]{gameHistories.Count}[/]\n" +
+                  $"Games won: [bold green]{wins}[/]\n" +
+                  $"Games lost: [bold red]{gameHistories.Count - wins}[/]";
+
+    var headline = new FigletText(FigletFont.Load("Ansii-shadow.flf"), "STATS")
+    {
+        Justification = Justify.Center,
+        Color = Color.Green
+    };
+
+    var layout = new Layout("Root")
+        .SplitRows(
+            new Layout("Header").Size(8),
+            new Layout("Menu"));
+    layout["Header"].Update(headline);
+
+    AnsiConsole.Live(layout)
+        .Start(ctx =>
+        {
+            while (true)
+            {
+                string[] lines = new string[options.Length];
+
+                for (int i = 0; i < options.Length; i++)
+                {
+                    if (i == index)
+                        lines[i] = $"[black on white] > {options[i]} < [/]";
+                    else
+                        lines[i] = $"   {options[i]}   ";
+                }
+
+                layout["Menu"].Update(new Rows(
+                    Align.Center(new Markup(info)),
+                    new Text(""),
+                    Align.Center(new Markup(string.Join("\n", lines)))));
+                ctx.Refresh();
+
+                var key = Console.ReadKey(true).Key;
+                playSound("assets/key_press.mp3");
+
+                if (key == ConsoleKey.UpArrow)
+                    index = (index - 1 + options.Length) % options.Length;
+                else if (key == ConsoleKey.DownArrow)
+                    index = (index + 1) % options.Length;
+                else if (key == ConsoleKey.Enter)
+                    break;
+            }
+        });
+
+    Console.Clear();
+    return index;
+}
 
 
 void modeldowloader()
@@ -294,6 +389,85 @@ void modeldowloader()
     }
 }
 
+void displayGames(){
+    string outcome;
+    bool loop = true;
+    int selectedGame = 0;
+    var layout = new Layout("Root")
+    .SplitColumns(
+        new Layout("Left").Ratio(1),
+        new Layout("Right").Ratio(2)
+    );
+
+
+
+    AnsiConsole.Live(layout)
+        .Start(ctx =>
+        {
+            while (loop)
+            {
+
+                if (Console.KeyAvailable)
+                {
+                    playSound("assets/key_press.mp3");
+                    var key = Console.ReadKey(true);
+                    switch (key.Key)
+                    {
+                        case ConsoleKey.UpArrow:
+                            selectedGame = Math.Max(0, selectedGame - 1);
+                            break;
+
+                        case ConsoleKey.DownArrow:
+                            selectedGame = Math.Min(gameHistories.Count - 1, selectedGame + 1);
+                            break;
+                        case ConsoleKey.Enter:
+                            loop = false;
+                            break;
+                    }
+                }
+                var rows = new List<IRenderable>();
+
+                for (int i = 0; i < gameHistories.Count; i++)
+                {
+                    if (i == selectedGame)
+                    {
+                        rows.Add(new Markup($"[black on white] > {gameHistories[i].TimeStamp.ToString()} < [/]"));
+
+                    }
+                    else
+                    {
+                        rows.Add(new Markup(gameHistories[i].TimeStamp.ToString()));
+                    }
+                }
+                    if (gameHistories[selectedGame].Won)
+                    {
+                        outcome = "[green]Won[/]";
+                    }
+                    else
+                    {
+                        outcome = "[red]Lost[/]";
+                    }
+
+                    layout["Left"].Update(
+                        new Panel(new Rows(rows))
+                            .Header("Games")
+                            .Expand()
+
+                    );
+                    layout["Right"].Update(
+                        new Panel(new Align(new Rows(
+                        matchRender(gameHistories[selectedGame]), new Markup(outcome)),
+                        HorizontalAlignment.Center,
+                        VerticalAlignment.Middle)
+                        )
+                        .Expand());
+
+                    ctx.Refresh();
+                
+            }
+        });
+}
+
 void Mastermind()
 {
     Color background = new Color(133, 68, 68);
@@ -315,30 +489,96 @@ void Mastermind()
         new Color(150, 150, 150)  // szürke
     };
 
-    Canvas board = new Canvas(30, 45); // width, height
+    Canvas board = new Canvas(30, 50); // width, height
     int vpos = 0;
     int hpos = 0;
     int linepos = 0;
-    Color?[][] playerChoice = new Color?[10][];
+    int?[][] playerChoice = new int?[11][];
 
-    for (int i = 0; i < 10; i++)
+    for (int i = 0; i < 11; i++)
     {
-        playerChoice[i] = new Color?[4];
+        playerChoice[i] = new int?[4];
     }
-    int?[][] result = new int?[10][];
+    int?[][] result = new int?[11][];
 
-    for (int i = 0; i < 10; i++)
+    for (int i = 0; i < 11; i++)
     {
         result[i] = new int?[4];
     }
+    bool won = false;
+    bool gameOver = false;
+    int[] secret = new int[4];
+
+    Random random = new Random();
+
+    for (int i = 0; i < 4; i++)
+    {
+        secret[i] = random.Next(balls.Length);
+    }
+    int?[] evaluate(int?[] guess)
+    {
+        int?[] feedback = new int?[4];
+        bool[] secretUsed = new bool[4];
+        int index = 0;
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (guess[i].Value == secret[i])
+            {
+                feedback[index] = 2;
+                index++;
+                secretUsed[i] = true;
+            }
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            if (guess[i].Value == secret[i]) continue;
+
+            for (int j = 0; j < 4; j++)
+            {
+                if (!secretUsed[j] && guess[i].Value == secret[j])
+                {
+                    feedback[index] = 1;
+                    index++;
+                    secretUsed[j] = true;
+                    break;
+                }
+            }
+        }
+        return feedback;
+    }
     void drawLine()
     {
-        for (int i =0; i<41; i++)
+        for (int i = 0; i < 49; i++)
         {
             board.SetPixel(0, i, background);
         }
+        for (int i = 0; i < 3; i++)
+        {
+            board.SetPixel(0, 5+i+linepos*4, Color.Red);
+        }
     }
-    void drawEmpty(int offsetX=0, int offsetY=0)
+    void drawIndicator(int linepos)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            board.SetPixel(0, 5 + i + linepos * 4, Color.Red);
+        }
+    }
+    void drawBlank(int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+
+                int actualX = x + offsetX * 4 + 1;
+                int actualY = y + (offsetY) * 4;
+                board.SetPixel(actualX, actualY, line);
+            }
+        }
+    }
+    void drawCorrect(int counter, int[] secret, int offsetX = 0, int offsetY = 0, bool gameover = false) 
     {
         for (int x = 0; x < 5; x++)
         {
@@ -359,15 +599,31 @@ void Mastermind()
                 if (x == 0 || x == 2 || y == 0 || y == 2)
                 {
                     int actualX = x + offsetX * 4 + 1;
-                    int actualY = y + (offsetY)*4;
-                    board.SetPixel(actualX + 1, actualY + 1, background);
+                    int actualY = y + (offsetY) * 4;
+                    if (gameover)
+                    {
+                        board.SetPixel(actualX + 1, actualY + 1, balls[secret[counter]]);
+                    }
+                    else
+                    {
+                        board.SetPixel(actualX + 1, actualY + 1, balls[secret[counter]]);
+
+                    }
                 }
             }
         }
-        board.SetPixel(2  + (offsetX) * 4 + 1, 2 + (offsetY) * 4, Color.Black);
 
+        if (!gameover)
+        {
+            board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, balls[secret[counter]]);
+
+        }
+        else
+        {
+            board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, balls[secret[counter]]);
+        }
     }
-    void drawFeedback(int?[] array, int offsetX = 0, int offsetY = 0 )
+    void drawEmpty(int offsetX = 0, int offsetY = 0)
     {
         for (int x = 0; x < 5; x++)
         {
@@ -385,11 +641,40 @@ void Mastermind()
         {
             for (int y = 0; y < 3; y++)
             {
-                
-                    int actualX = x + (offsetX) * 4 + 1;
+                if (x == 0 || x == 2 || y == 0 || y == 2)
+                {
+                    int actualX = x + offsetX * 4 + 1;
                     int actualY = y + (offsetY) * 4;
                     board.SetPixel(actualX + 1, actualY + 1, background);
-                
+                }
+            }
+        }
+        board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, Color.Black);
+
+    }
+    void drawFeedback(int?[] array, int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + offsetX * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+
+                int actualX = x + (offsetX) * 4 + 1;
+                int actualY = y + (offsetY) * 4;
+                board.SetPixel(actualX + 1, actualY + 1, background);
+
             }
         }
         int index = 0;
@@ -444,7 +729,7 @@ void Mastermind()
 
             }
         }
-        
+
 
     }
     void drawFrame(int offsetX = 0, int offsetY = 0)
@@ -464,36 +749,47 @@ void Mastermind()
             }
         }
     }
-    void drawBoard() {
+    void drawBoard()
+    {
         drawLine();
-        for (int y = 0; y < 10; y++)
+        drawIndicator(linepos);
+        for (int x = 0; x < 4; x++)
         {
+            drawCorrect(x, secret, x, 0, gameOver);
+        }
+        drawBlank(4, 0);
+        drawBlank(5, 0);
+
+
+        for (int i = 0; i < 11; i++)
+        {
+            int row = i + 1;
+
             for (int x = 0; x < 4; x++)
             {
-                if (playerChoice[y][x] != null)
+                if (playerChoice[i][x] != null)
                 {
-                    drawColor(playerChoice[y][x].Value, x, y);
+                    drawColor(balls[playerChoice[i][x].Value], x, row);
                 }
                 else
                 {
-                    drawEmpty(x, y);
+                    drawEmpty(x, row);
                 }
             }
-            drawFeedback(result[y], 4, y);
-            drawColor(balls[y], 5, y);
-            
+            drawFeedback(result[i], 4, row);
+            drawColor(balls[i], 5, row);
         }
 
-            drawFrame(5, vpos);
+        drawFrame(5, vpos + 1);   
     }
-    
-   
+
+
     AnsiConsole.Live(board)
         .Start(ctx =>
         {
             drawBoard();
             ctx.Refresh();
-            while (true)
+            while (!gameOver)
             {
                 if (Console.KeyAvailable)
                 {
@@ -508,14 +804,14 @@ void Mastermind()
 
                         case ConsoleKey.DownArrow:
                             vpos++;
-                            if (vpos > 9)
-                                vpos = 9;
+                            if (vpos > 10)
+                                vpos = 10;
                             break;
                         case ConsoleKey.Spacebar:
-                            playerChoice[linepos][hpos] = balls[vpos];
+                            playerChoice[linepos][hpos] = vpos;
                             if (hpos < 3)
                             {
-                            hpos++;
+                                hpos++;
                             }
                             break;
                         case ConsoleKey.Backspace:
@@ -526,12 +822,33 @@ void Mastermind()
                             }
                             break;
                         case ConsoleKey.Enter:
-                            if (!playerChoice[linepos].Contains(null))
+                            bool full = true;
+                            for (int i = 0; i < 4; i++)
                             {
+                                if (playerChoice[linepos][i] == null)
+                                {
+                                    full = false;
+                                }
+                            }
+                            if (full)
+                            {
+                                result[linepos] = evaluate(playerChoice[linepos]);
+                                won = true;
+                                for (int i = 0; i < 4; i++)
+                                {
+                                    if (result[linepos][i] != 2)
+                                    {
+                                        won = false;
+                                    }
+                                }
+                                if (won || linepos == 10)
+                                {
+                                    gameOver = true;
+                                }
                                 linepos++;
                                 hpos = 0;
-                                if (linepos > 9)
-                                    linepos = 9;
+                                if (linepos > 10)
+                                    linepos = 10;
                             }
                             break;
                     }
@@ -544,10 +861,231 @@ void Mastermind()
             }
         });
 
-
-
+    if (won)
+    {
+        AnsiConsole.MarkupLine("[green]Nyertél![/]");
+    }
+    else
+    {
+        AnsiConsole.MarkupLine("[red]Vesztettél![/]");
     }
 
+    gameHistories.Add(new GameHistory
+    {
+        PlayerChoice = playerChoice,
+        Result = result,
+        Secret = secret,
+        Won = won
+    });
+
+    File.WriteAllBytes("history.dll", ceras.Serialize(gameHistories));
+
+    Console.ReadKey();
+}
+
+
+Canvas matchRender(GameHistory history)
+{
+    Color background = new Color(133, 68, 68);
+    Color line = new Color(165, 100, 100);
+
+    Color[] balls = new Color[]
+    {
+        new Color(240, 240, 240), // fehér
+        new Color(0, 0, 0),       // fekete
+        new Color(240, 40, 40),   // piros
+        new Color(50, 150, 60),   // zöld
+        new Color(250, 235, 40),  // sárga
+        new Color(35, 45, 200),   // kék
+        new Color(85, 45, 10),    // barna
+        new Color(150, 55, 155),  // lila
+        new Color(250, 160, 165), // rózsaszín
+        new Color(245, 145, 35),  // narancs
+        new Color(150, 150, 150)  // szürke
+    };
+
+    Canvas board = new Canvas(30, 50); // width, height
+
+    void drawLine()
+    {
+        for (int i = 0; i < 49; i++)
+        {
+            board.SetPixel(0, i, background);
+        }
+    }
+    void drawBlank(int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                int actualX = x + offsetX * 4 + 1;
+                int actualY = y + (offsetY) * 4;
+                board.SetPixel(actualX, actualY, line);
+            }
+        }
+    }
+    void drawCorrect(int counter, int[] secret, int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + offsetX * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                if (x == 0 || x == 2 || y == 0 || y == 2)
+                {
+                    int actualX = x + offsetX * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX + 1, actualY + 1, balls[secret[counter]]);
+                }
+            }
+        }
+        board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, balls[secret[counter]]);
+    }
+    void drawEmpty(int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + offsetX * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                if (x == 0 || x == 2 || y == 0 || y == 2)
+                {
+                    int actualX = x + offsetX * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX + 1, actualY + 1, background);
+                }
+            }
+        }
+        board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, Color.Black);
+    }
+    void drawFeedback(int?[] array, int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + offsetX * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                int actualX = x + (offsetX) * 4 + 1;
+                int actualY = y + (offsetY) * 4;
+                board.SetPixel(actualX + 1, actualY + 1, background);
+            }
+        }
+        int index = 0;
+        for (int y = 1; y <= 3; y += 2)
+        {
+            for (int x = 1; x <= 3; x += 2)
+            {
+                switch (array[index])
+                {
+                    case 0:
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, line);
+                        break;
+                    case 1:
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, Color.White);
+                        break;
+                    case 2:
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, Color.Black);
+                        break;
+                    case null:
+                        board.SetPixel(x + offsetX * 4 + 1, y + offsetY * 4, line);
+                        break;
+                }
+
+                index++;
+            }
+        }
+    }
+    void drawColor(Color color, int offsetX = 0, int offsetY = 0)
+    {
+        for (int x = 0; x < 5; x++)
+        {
+            for (int y = 0; y < 5; y++)
+            {
+                if (x == 0 || x == 4 || y == 0 || y == 4)
+                {
+                    int actualX = x + (offsetX) * 4 + 1;
+                    int actualY = y + (offsetY) * 4;
+                    board.SetPixel(actualX, actualY, line);
+                }
+            }
+        }
+        for (int x = 0; x < 3; x++)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                int actualX = x + (offsetX) * 4 + 1;
+                int actualY = y + (offsetY) * 4;
+                board.SetPixel(actualX + 1, actualY + 1, color);
+            }
+        }
+    }
+    void drawBoard()
+    {
+        drawLine();
+        for (int x = 0; x < 4; x++)
+        {
+            drawCorrect(x, history.Secret, x, 0);
+        }
+        drawBlank(4, 0);
+        drawBlank(5, 0);
+
+        for (int i = 0; i < 11; i++)
+        {
+            int row = i + 1;
+
+            for (int x = 0; x < 4; x++)
+            {
+                if (history.PlayerChoice[i][x] != null)
+                {
+                    drawColor(balls[history.PlayerChoice[i][x].Value], x, row);
+                }
+                else
+                {
+                    drawEmpty(x, row);
+                }
+            }
+            drawFeedback(history.Result[i], 4, row);
+            drawColor(balls[i], 5, row);
+        }
+    }
+
+    drawBoard();
+    return board;
+}
 
 
 
@@ -561,8 +1099,7 @@ void Mastermind()
 
 
 
-
-    async Task voicerec()
+async Task voicerec()
 {
     var recorder = new WasapiRecorderBuilder()
     .WithFormat(new WaveFormat(16000, 16, 1))
@@ -878,6 +1415,90 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
 
 
 
+void generateFakeGames(int count)
+{
+    // Keep a copy of your existing history
+    if (File.Exists("history.dll") && !File.Exists("history.backup.dll"))
+        File.Copy("history.dll", "history.backup.dll");
+
+    const int colorCount = 11;   // same as balls.Length in Mastermind()
+    var random = new Random();
+    int[] randomRow() => Enumerable.Range(0, 4)
+        .Select(_ => random.Next(colorCount)).ToArray();
+
+    // Same scoring as in Mastermind(): 2 = right place, 1 = right color
+    int?[] score(int[] guess, int[] secret)
+    {
+        var feedback = new int?[4];
+        var used = new bool[4];
+        int index = 0;
+
+        for (int i = 0; i < 4; i++)
+            if (guess[i] == secret[i]) { feedback[index++] = 2; used[i] = true; }
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (guess[i] == secret[i]) continue;
+            for (int j = 0; j < 4; j++)
+                if (!used[j] && guess[i] == secret[j]) { feedback[index++] = 1; used[j] = true; break; }
+        }
+        return feedback;
+    }
+
+    gameHistories.Clear();
+
+    for (int g = 0; g < count; g++)
+    {
+        int[] secret = randomRow();
+        bool won = random.NextDouble() < 0.65;               // about 65% wins
+        int turns = won ? random.Next(2, 12) : 11;           // a loss uses all 11 rows
+
+        var guesses = new int?[11][];
+        var results = new int?[11][];
+
+        for (int row = 0; row < 11; row++)
+        {
+            guesses[row] = new int?[4];
+            results[row] = new int?[4];
+            if (row >= turns) continue;                      // unplayed row
+
+            int[] guess;
+            if (won && row == turns - 1)
+                guess = (int[])secret.Clone();
+            else
+                do guess = randomRow(); while (guess.SequenceEqual(secret));
+
+            guesses[row] = guess.Select(c => (int?)c).ToArray();
+            results[row] = score(guess, secret);
+        }
+
+        gameHistories.Add(new GameHistory
+        {
+            PlayerChoice = guesses,
+            Result = results,
+            Secret = secret,
+            Won = won,
+            TimeStamp = DateTime.Now.AddMinutes(-random.Next(60 * 24 * 60))  // last 60 days
+        });
+    }
+
+    gameHistories = gameHistories.OrderBy(h => h.TimeStamp).ToList();
+    File.WriteAllBytes("history.dll", ceras.Serialize(gameHistories));
+
+    // Check that the data survives saving and loading
+    var loaded = ceras.Deserialize<List<GameHistory>>(File.ReadAllBytes("history.dll"));
+    bool ok = loaded.Count == count &&
+              loaded.Zip(gameHistories).All(p =>
+                  p.First.Won == p.Second.Won &&
+                  p.First.TimeStamp == p.Second.TimeStamp &&
+                  p.First.Secret.SequenceEqual(p.Second.Secret) &&
+                  p.First.PlayerChoice[0].SequenceEqual(p.Second.PlayerChoice[0]));
+
+    Console.WriteLine(ok
+        ? $"Saved {count} fake games, round-trip check OK."
+        : "Round-trip check FAILED.");
+    Console.ReadKey(true);
+}
 
 
 public class Soundtrack
@@ -913,5 +1534,14 @@ public class Soundtrack
 
         musicDevice.Volume = volume;
     }
+}
+
+class GameHistory
+{
+    public int?[][] PlayerChoice { get; set; }
+    public int?[][] Result { get; set; }
+    public int[] Secret { get; set; }
+    public bool Won { get; set; }
+    public DateTime TimeStamp { get; set; } = DateTime.Now;
 }
 
