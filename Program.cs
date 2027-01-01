@@ -16,6 +16,7 @@ Console.OutputEncoding = Encoding.UTF8;
 bool intro = false; //set this back to true
 Soundtrack soundtrack = new Soundtrack();
 bool settingsout = true;
+Console.CursorVisible = false;
 
 
 var config = new SerializerConfig();
@@ -60,26 +61,31 @@ else
     gameHistories = new List<GameHistory>();
 }
 
-
+generateFakeGames(10);
 modeldowloader();
 while (true)
 {
     settingsout = true;
-    switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "STATS", "OUT" }))
+    switch (showmenu("mastermind", new string[] { "START", "OPTIONS", "STATS", "CONTROLLS", "OUT" }))
     {
         case 0: // START
-            switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }, Color.Orange1))
+            bool modeout = true;
+            while (modeout)
             {
-                case 0:
-                    // MASTERMIND
-                    Mastermind();
-                    break;
-                case 1:
-                    // SZÍNÖZÖN 
-                    break;
-                case 2:
-                    // FŐMENÜ
-                    break;
+                switch (showmenu("mode", new string[] { "MASTERMIND", "SZÍNÖZÖN", "BACK" }, Color.Orange1))
+                {
+                    case 0:
+                        // MASTERMIND
+                        Mastermind();
+                        break;
+                    case 1:
+                        // SZÍNÖZÖN 
+                        break;
+                    case 2:
+                        // FŐMENÜ
+                        modeout = false;
+                        break;
+                }
             }
             break;
 
@@ -108,20 +114,28 @@ while (true)
             break;
 
         case 2: // STATS
-            switch (ShowStats())
+            bool statsout = true;
+            while (statsout)
             {
-                case 0:
-                    // PLAYS
-                    displayGames();
-                    break;
-                case 1:
-                    // FŐMENÜ
-                    break;
-                } 
-                break;
-                
+                switch (ShowStats())
+                {
+                    case 0:
+                        // PLAYS
+                        displayGames();
+                        break;
+                    case 1:
+                        // FŐMENÜ
+                        statsout = false;
+                        break;
+                }
+            }
+            break;
 
-        case 3: // OUT
+        case 3: // CONTROLLS
+            showControlls();
+            break;
+
+        case 4: // OUT
 
             Environment.Exit(0);
             break;
@@ -158,7 +172,7 @@ int showmenu(string title, string[] options, Color color = default)
         "[Gray23 on Silver]",
         "[Gray15 on White]" };
     int currentcolor = 0;
-    var shadow = FigletFont.Load("Ansii-shadow.flf");
+    var shadow = FigletFont.Load("assets/Ansii-shadow.flf");
     var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
@@ -294,7 +308,7 @@ int ShowStats()
                   $"Games won: [bold green]{wins}[/]\n" +
                   $"Games lost: [bold red]{gameHistories.Count - wins}[/]";
 
-    var headline = new FigletText(FigletFont.Load("Ansii-shadow.flf"), "STATS")
+    var headline = new FigletText(FigletFont.Load("assets/Ansii-shadow.flf"), "STATS")
     {
         Justification = Justify.Center,
         Color = Color.Green
@@ -343,12 +357,21 @@ int ShowStats()
     return index;
 }
 
-
+void showControlls()
+{
+    AnsiConsole.Write(new FigletText(FigletFont.Load("assets/Ansii-shadow.flf"), "CONTROLLS")
+    {
+        Justification = Justify.Center,
+        Color = Color.Purple
+    });
+    AnsiConsole.Write(new Align(new Rows(new Markup("Basic mastermind, you have to guess the secret code, you have 11 tries to do so. The secret code is a combination of 4 colors, and you can choose from 11 colors. After each guess, you will receive feedback on how many colors are correct and in the right position, and how many colors are correct but in the wrong position."), new Markup(""), new Markup("Controls:"), new Markup("Use the arrow keys to navigate through the menu and select options."), new Markup("Use the arrow keys to select a color for your guess."), new Markup("Press Spacebar to confirm your color selection."), new Markup("Press Backspace to remove your last color selection."), new Markup("Press Enter to submit your guess."), new Markup("May Hinata be with you <3")), HorizontalAlignment.Center));
+    Console.ReadKey();
+}
 void modeldowloader()
 {
     string[] neededfiles = new string[]
     {
-        ModelFileName, "Ansii-shadow.flf","Ansii-compact.flf"
+        ModelFileName, "assets/Ansii-shadow.flf","Ansii-compact.flf"
     };
     bool thereismissingfiles = false;
     foreach (string element in neededfiles)
@@ -379,9 +402,6 @@ void modeldowloader()
         using (var client = new WebClient())
         {
             client.DownloadFile(ModelDownloadUrl, ModelFileName);  //dont forget to replace it with httpclient and add status bar
-            client.DownloadFile("https://raw.githubusercontent.com/xero/figlet-fonts/refs/heads/main/ANSI%20Shadow.flf", "Ansii-shadow.flf");
-            client.DownloadFile("https://raw.githubusercontent.com/patorjk/figlet.js/refs/heads/main/fonts/ANSI%20Compact.flf", "Ansii-compact.flf");
-
         }
         Console.WriteLine("Letöltés kész");
         soundtrack.Stop();
@@ -400,7 +420,17 @@ void displayGames(){
     );
 
 
-
+    if (gameHistories.Count == 0)
+    {
+        AnsiConsole.Write(new Layout(new Align(new Rows(
+        new Markup("You are like Romania"),
+        new Markup("(you don't have a history)")),
+        HorizontalAlignment.Center,
+        VerticalAlignment.Middle)));
+        
+        Console.ReadKey();
+        return;
+    }
     AnsiConsole.Live(layout)
         .Start(ctx =>
         {
@@ -414,15 +444,115 @@ void displayGames(){
                     switch (key.Key)
                     {
                         case ConsoleKey.UpArrow:
-                            selectedGame = Math.Max(0, selectedGame - 1);
+                            selectedGame--;
+                            if (selectedGame < 0)
+                                { selectedGame = gameHistories.Count - 1; }
                             break;
 
                         case ConsoleKey.DownArrow:
-                            selectedGame = Math.Min(gameHistories.Count - 1, selectedGame + 1);
-                            break;
+                            selectedGame++;
+                            if (selectedGame > gameHistories.Count - 1) 
+                               {selectedGame = 0; }
+                                break;
                         case ConsoleKey.Enter:
                             loop = false;
                             break;
+                        case ConsoleKey.Delete:
+                            int hpos = 0;
+                            var popup = new Layout("Root")
+                                .SplitRows(
+                                    new Layout("Top"),
+                                    new Layout("Bottom")
+                                        .SplitColumns(
+                                            new Layout("BottomLeft"),
+                                            new Layout("BottomRight")
+                                        )
+                                );
+                            popup["Top"].Update(new Panel(new FigletText("YOU SURE?")
+                            {
+                                Justification = Justify.Center
+                            }
+                            .Color(Color.White)));
+                            var panel = new Panel(
+                                        new Align(
+                                            new Panel(popup)
+                                            {
+                                                Width = 80,
+                                                Height = 16
+                                            },
+                                            HorizontalAlignment.Center,
+                                            VerticalAlignment.Middle
+                                        )
+                                    )
+                                .Border(BoxBorder.Square)
+                                .BorderColor(Color.White)
+                                .Expand();
+                                
+
+                            
+                            var centered = new Align(panel, HorizontalAlignment.Center, VerticalAlignment.Middle);
+
+                            while (true) { 
+                            if (Console.KeyAvailable)
+                                {
+                                    var key2 = Console.ReadKey(true).Key;
+                                    if (key2 == ConsoleKey.RightArrow)
+                                    {
+                                        hpos++;
+                                        if (hpos > 1)
+                                            hpos = 0;
+                                    }
+                                    if (key2 == ConsoleKey.LeftArrow)
+                                    {
+                                        hpos--;
+                                        if (hpos < 0)
+                                            hpos = 1;
+                                    }
+                                    if (key2 == ConsoleKey.Enter)
+                                    {
+                                        if (hpos == 1)
+                                        {
+                                            gameHistories.Clear();
+                                            File.WriteAllBytes("history.dll", ceras.Serialize(gameHistories));
+                                            loop=false;
+                                            return;
+                                        }
+                                        else
+                                        {
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (hpos == 0)
+                                {
+                                    popup["BottomLeft"].Update((new Panel(new FigletText("YES")
+                                    {
+                                        Justification = Justify.Center
+                                    }
+                            .Color(Color.White))));
+                                    popup["BottomRight"].Update((new Panel(new FigletText("NO")
+                                    {
+                                        Justification = Justify.Center
+                                    }
+                                    .Color(Color.Red))));
+                                }
+                                else
+                                {
+                                    popup["BottomLeft"].Update((new Panel(new FigletText("YES")
+                                    {
+                                        Justification = Justify.Center
+                                    }
+                            .Color(Color.Red))));
+                                    popup["BottomRight"].Update((new Panel(new FigletText("NO")
+                                    {
+                                        Justification = Justify.Center
+                                    }
+                                    .Color(Color.White))));
+                                }
+                                    layout["Right"].Update(panel); 
+                            ctx.Refresh();}         
+                         break;
+
                     }
                 }
                 var rows = new List<IRenderable>();
@@ -460,6 +590,7 @@ void displayGames(){
                         HorizontalAlignment.Center,
                         VerticalAlignment.Middle)
                         )
+                        .Header(" DELETE - Delete history ", Justify.Right)
                         .Expand());
 
                     ctx.Refresh();
@@ -606,7 +737,7 @@ void Mastermind()
                     }
                     else
                     {
-                        board.SetPixel(actualX + 1, actualY + 1, balls[secret[counter]]);
+                        board.SetPixel(actualX + 1, actualY + 1, background);
 
                     }
                 }
@@ -615,13 +746,9 @@ void Mastermind()
 
         if (!gameover)
         {
-            board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, balls[secret[counter]]);
-
+            board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, Color.Red);
         }
-        else
-        {
-            board.SetPixel(2 + (offsetX) * 4 + 1, 2 + (offsetY) * 4, balls[secret[counter]]);
-        }
+        
     }
     void drawEmpty(int offsetX = 0, int offsetY = 0)
     {
@@ -1295,7 +1422,7 @@ int showsettings(string title, Dictionary<string, object> path, float increment,
         "[Gray23 on Silver]",
         "[Gray15 on White]" };
     int currentcolor = 0;
-    var shadow = FigletFont.Load("Ansii-shadow.flf");
+    var shadow = FigletFont.Load("assets/Ansii-shadow.flf");
     var headline = new FigletText(shadow, title.ToUpper())
     {
         Justification = Justify.Center
